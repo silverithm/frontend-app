@@ -1915,7 +1915,11 @@ class ChatProvider with ChangeNotifier {
       return true;
     } catch (e) {
       print('[ChatProvider] 업무 $action 실패: $e');
-      setError('업무를 바꾸지 못했습니다. 잠시 뒤 다시 해 주세요.');
+      // 서버가 한글 사유를 주면("○○님이 이미 맡았어요" 409 등) 그대로 보여준다
+      final reason = e is ApiException && e.message.trim().isNotEmpty
+          ? e.message.trim()
+          : null;
+      setError(reason ?? '업무를 바꾸지 못했습니다. 잠시 뒤 다시 해 주세요.');
       return false;
     }
   }

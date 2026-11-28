@@ -263,6 +263,11 @@ void main() {
       final ok = await p.completeTask(p.messages.first);
       expect(ok, isFalse);
       expect(p.errorMessage, isNotEmpty);
+
+      // 서버의 한글 사유(이미 다른 사람이 맡음 409)는 그대로 보인다
+      api.failWith = ApiException('박소향님이 이미 맡았어요', 409);
+      await p.takeTask(p.messages.first);
+      expect(p.errorMessage, '박소향님이 이미 맡았어요');
     });
 
     test('업무 없는 메시지·임시 말풍선에는 호출하지 않는다', () async {
