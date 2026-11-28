@@ -2590,6 +2590,53 @@ class ApiService {
     });
   }
 
+  // ── QR 출퇴근 ──
+  // 기관·직원은 토큰으로 정한다(companyId를 보내지 않는다).
+
+  /// QR을 찍은 결과 — 업무상 결과(센터 밖·QR 오류 등)는 늘 200으로 온다.
+  Future<Map<String, dynamic>> attendanceQrCheck({
+    required String qrUrl,
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    required String mode,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/qr-check');
+      return await http.post(
+        uri,
+        headers: await _getHeaders(),
+        body: json.encode({
+          'qrUrl': qrUrl,
+          'latitude': latitude,
+          'longitude': longitude,
+          'accuracyM': accuracyM,
+          'mode': mode,
+        }),
+      );
+    });
+  }
+
+  /// 내 출퇴근 — month는 "YYYY-MM"
+  Future<Map<String, dynamic>> getMyAttendance(String month) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/attendance/me',
+      ).replace(queryParameters: {'month': month});
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
+  /// 관리자 — 하루 출퇴근 현황(읽기 전용). date는 "YYYY-MM-DD"
+  Future<Map<String, dynamic>> getAttendanceDaily(String date) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/attendance/daily',
+      ).replace(queryParameters: {'date': date});
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
   // ── 업무진행도 ──
   // 기관은 토큰으로 정한다(companyId를 보내지 않는다). 기관 전체가 같은 목록을 본다.
 

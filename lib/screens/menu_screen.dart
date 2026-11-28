@@ -18,12 +18,14 @@ import 'admin_notice_management_screen.dart';
 import 'admin_user_management_screen.dart';
 import 'admin_vacation_management_screen.dart';
 import 'admin_approval_template_screen.dart';
+import 'admin_attendance_today_screen.dart';
 import 'admin_vacation_limits_setting_screen.dart';
 import 'ai_post_writer_screen.dart';
 import 'company_library_screen.dart';
 import 'dispatch_screen.dart';
 import 'elder_care_list_screen.dart';
 import 'login_screen.dart';
+import 'my_attendance_screen.dart';
 import 'my_vacation_screen.dart';
 import 'notice_list_screen.dart';
 import 'notification_settings_screen.dart';
@@ -116,6 +118,14 @@ class MenuScreen extends StatelessWidget {
           label: '결재 양식 관리',
           onTap: () => _push(context, const AdminApprovalTemplateScreen()),
         ),
+      // QR 출퇴근 — 관리자는 오늘 현황을 읽기만 한다(고치기·월간 표는 웹)
+      if (isAdmin)
+        _MenuItem(
+          icon: Icons.how_to_reg_outlined,
+          label: '오늘 출퇴근',
+          description: '직원별 출근·퇴근 현황',
+          onTap: () => _push(context, const AdminAttendanceTodayScreen()),
+        ),
       if (canManageWork)
         _MenuItem(
           icon: Icons.event_busy_outlined,
@@ -177,6 +187,13 @@ class MenuScreen extends StatelessWidget {
                 description: '담당 업무·기한·수행도를 함께 확인',
                 onTap: () => _push(context, const WorkTaskListScreen()),
               ),
+              if (!isAdmin)
+                _MenuItem(
+                  icon: Icons.how_to_reg_outlined,
+                  label: '내 출퇴근 기록',
+                  description: '출근·퇴근 시간 월별 확인',
+                  onTap: () => _push(context, const MyAttendanceScreen()),
+                ),
               _MenuItem(
                 icon: Icons.beach_access_outlined,
                 label: '내 휴무',

@@ -24,6 +24,7 @@ import 'providers/approval_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/dispatch_provider.dart';
 import 'providers/work_task_provider.dart';
+import 'providers/attendance_provider.dart';
 import 'providers/schedule_provider.dart';
 import 'services/storage_service.dart';
 import 'utils/app_haptics.dart';
@@ -116,6 +117,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ScheduleProvider()),
         ChangeNotifierProvider(create: (_) => DispatchProvider()),
         ChangeNotifierProvider(create: (_) => WorkTaskProvider()),
+        ChangeNotifierProvider(create: (_) => AttendanceProvider()),
       ],
       child: Consumer<AppProvider>(
         builder: (context, appProvider, child) {
