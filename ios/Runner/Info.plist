@@ -74,6 +74,10 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>출퇴근 QR 코드를 찍기 위해 카메라 접근 권한이 필요합니다.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>출퇴근할 때 센터 근처에 있는지 확인하기 위해 현재 위치 접근 권한이 필요합니다. 위치는 출퇴근을 찍는 순간에만 확인하며 따로 저장하지 않습니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>결재 문서 및 채팅에서 사진을 첨부하기 위해 사진 라이브러리 접근 권한이 필요합니다.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
