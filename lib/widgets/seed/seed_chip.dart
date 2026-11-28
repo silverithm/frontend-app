@@ -24,6 +24,9 @@ class SeedChip extends StatefulWidget {
   /// 회색 화면 바탕 위에 바로 놓인 칩이면 true(고르기 전 바탕이 흰색).
   final bool onCanvas;
 
+  /// true면 주어진 폭을 꽉 채우고(가운데 정렬) 긴 글은 말줄임 — Expanded 안에서 칩을 반반 나눌 때.
+  final bool expand;
+
   const SeedChip({
     super.key,
     required this.label,
@@ -33,6 +36,7 @@ class SeedChip extends StatefulWidget {
     this.onTap,
     this.prefixIcon,
     this.onCanvas = false,
+    this.expand = false,
   });
 
   @override
@@ -72,8 +76,8 @@ class _SeedChipState extends State<SeedChip> {
     final foreground = widget.isDisabled
         ? AppSemanticColors.textDisabled
         : selected
-            ? AppSemanticColors.textInverse
-            : AppSemanticColors.textSecondary;
+        ? AppSemanticColors.textInverse
+        : AppSemanticColors.textSecondary;
 
     final chip = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
@@ -84,16 +88,20 @@ class _SeedChipState extends State<SeedChip> {
         borderRadius: BorderRadius.circular(AppBorderRadius.full),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (widget.prefixIcon != null) ...[
             Icon(widget.prefixIcon, size: _iconSize, color: foreground),
             const SizedBox(width: AppSpacing.space1),
           ],
-          Text(
-            widget.label,
-            maxLines: 1,
-            style: AppTypography.titleSmall.copyWith(color: foreground),
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.titleSmall.copyWith(color: foreground),
+            ),
           ),
         ],
       ),

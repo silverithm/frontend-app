@@ -760,27 +760,32 @@ class _AdminApprovalManagementScreenState
     for (final o in options) {
       if (o.templateId == _templateFilter) templateName = o.name;
     }
-    return Wrap(
-      spacing: AppSpacing.space2,
-      runSpacing: AppSpacing.space2,
+    // 두 칩이 줄을 반반 꽉 채운다 — 왼쪽 반에 몰려 오른쪽이 비지 않게
+    final periodChip = SeedChip(
+      label: period.label,
+      size: SeedChipSize.small,
+      prefixIcon: Icons.date_range_outlined,
+      expand: true,
+      selected: period != ApprovalPeriod.month1,
+      onTap: () => _pickPeriod(period),
+    );
+    if (options.isEmpty && _templateFilter == null) return periodChip;
+    return Row(
       children: [
-        SeedChip(
-          label: period.label,
-          size: SeedChipSize.small,
-          prefixIcon: Icons.date_range_outlined,
-          selected: period != ApprovalPeriod.month1,
-          onTap: () => _pickPeriod(period),
-        ),
-        if (options.isNotEmpty || _templateFilter != null)
-          SeedChip(
+        Expanded(child: periodChip),
+        const SizedBox(width: AppSpacing.space2),
+        Expanded(
+          child: SeedChip(
             label: templateName == null
                 ? '양식 전체'
                 : shortTemplateLabel(templateName),
             size: SeedChipSize.small,
             prefixIcon: Icons.description_outlined,
+            expand: true,
             selected: _templateFilter != null,
             onTap: () => _pickTemplate(options),
           ),
+        ),
       ],
     );
   }

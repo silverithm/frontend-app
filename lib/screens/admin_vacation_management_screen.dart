@@ -189,6 +189,7 @@ class _AdminVacationManagementScreenState
       label: label,
       selected: isSelected,
       size: SeedChipSize.small,
+      expand: true,
       onTap: () {
         setState(() {
           _statusFilter = value;
@@ -262,38 +263,43 @@ class _AdminVacationManagementScreenState
                       ),
                     ),
                     const SizedBox(height: AppSpacing.space2),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildStatusFilterChip('전체', 'all'),
-                          const SizedBox(width: AppSpacing.space2),
-                          _buildStatusFilterChip('승인 대기', 'pending'),
-                          const SizedBox(width: AppSpacing.space2),
-                          _buildStatusFilterChip('승인됨', 'approved'),
-                          const SizedBox(width: AppSpacing.space2),
-                          _buildStatusFilterChip('거절됨', 'rejected'),
-                        ],
-                      ),
+                    // 네 칩이 줄을 똑같이 나눠 꽉 채운다(왼쪽에 몰려 오른쪽이 비지 않게)
+                    Row(
+                      children: [
+                        Expanded(child: _buildStatusFilterChip('전체', 'all')),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          child: _buildStatusFilterChip('승인 대기', 'pending'),
+                        ),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          child: _buildStatusFilterChip('승인됨', 'approved'),
+                        ),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          child: _buildStatusFilterChip('거절됨', 'rejected'),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.space4),
 
                     // 직무·정렬은 자주 안 바꾸므로 한 줄 요약 버튼으로 접고, 누르면 시트에서 고른다 (D12)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildFilterSummaryChip(
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildFilterSummaryChip(
                             label: '직무 · ${_roleFilterLabel()}',
                             onTap: _openRoleFilterSheet,
                           ),
-                          const SizedBox(width: AppSpacing.space2),
-                          _buildFilterSummaryChip(
+                        ),
+                        const SizedBox(width: AppSpacing.space2),
+                        Expanded(
+                          child: _buildFilterSummaryChip(
                             label: '정렬 · ${_sortLabel()}',
                             onTap: _openSortFilterSheet,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.space2_5),
 
@@ -503,12 +509,16 @@ class _AdminVacationManagementScreenState
               vertical: AppSpacing.space1,
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  label,
-                  style: AppTypography.titleSmall.copyWith(
-                    color: AppSemanticColors.textPrimary,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.titleSmall.copyWith(
+                      color: AppSemanticColors.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.space0_5),

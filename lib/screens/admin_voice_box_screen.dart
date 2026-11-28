@@ -346,22 +346,27 @@ class _AdminVoiceBoxScreenState extends State<AdminVoiceBoxScreen> {
               ),
               children: [
                 // 글자가 커져 한 줄에 다 안 들어가면 다음 줄로 넘긴다
-                Wrap(
-                  spacing: AppSpacing.space2,
-                  runSpacing: AppSpacing.space2,
+                // 칩이 줄을 똑같이 나눠 꽉 채운다 — 긴 글은 칩 안에서 말줄임
+                Row(
                   children: [
-                    for (final filter in _TypeFilter.values)
-                      SeedChip(
-                        label:
-                            _filter == _TypeFilter.all &&
-                                filter != _TypeFilter.all
-                            ? '${filter.label} (${_countOf(filter == _TypeFilter.grievance ? VoiceMessageType.grievance : VoiceMessageType.suggestion)})'
-                            : filter.label,
-                        selected: _filter == filter,
-                        isDisabled: _isLoading,
-                        onCanvas: true,
-                        onTap: () => _setFilter(filter),
+                    for (final filter in _TypeFilter.values) ...[
+                      if (filter != _TypeFilter.values.first)
+                        const SizedBox(width: AppSpacing.space2),
+                      Expanded(
+                        child: SeedChip(
+                          label:
+                              _filter == _TypeFilter.all &&
+                                  filter != _TypeFilter.all
+                              ? '${filter.label} (${_countOf(filter == _TypeFilter.grievance ? VoiceMessageType.grievance : VoiceMessageType.suggestion)})'
+                              : filter.label,
+                          selected: _filter == filter,
+                          isDisabled: _isLoading,
+                          onCanvas: true,
+                          expand: true,
+                          onTap: () => _setFilter(filter),
+                        ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.space4),

@@ -149,24 +149,24 @@ class _ChatFilesBrowserState extends State<ChatFilesBrowser> {
             textInputAction: TextInputAction.search,
           ),
           const SizedBox(height: AppSpacing.space2),
-          // 글자를 키워도 넘치지 않게 가로로 밀어 본다
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final k in ChatFilesKind.values) ...[
-                  if (k != ChatFilesKind.values.first) const SizedBox(width: AppSpacing.space2),
-                  SeedChip(
+          // 사진·동영상·파일 세 칩이 줄을 똑같이 나눠 꽉 채운다(글이 길면 칩 안에서 말줄임)
+          Row(
+            children: [
+              for (final k in ChatFilesKind.values) ...[
+                if (k != ChatFilesKind.values.first) const SizedBox(width: AppSpacing.space2),
+                Expanded(
+                  child: SeedChip(
                     label: '${k.label} ${formatChatFilesCount(c.counts[k] ?? 0)}',
                     selected: c.kind == k,
+                    expand: true,
                     onTap: () {
                       _resetScroll();
                       c.setKind(k);
                     },
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
           if (c.months.length > 1) ...[
             const SizedBox(height: AppSpacing.space2),

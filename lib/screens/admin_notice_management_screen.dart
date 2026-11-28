@@ -521,7 +521,8 @@ class _AdminNoticeManagementScreenState
                     ),
                   ),
                   const SizedBox(height: AppSpacing.space2),
-                  Wrap(
+                  // 칩이 줄을 똑같이 나눠 꽉 채운다
+                  Row(
                     spacing: AppSpacing.space2,
                     children: [
                       _buildFilterChip(
@@ -555,7 +556,8 @@ class _AdminNoticeManagementScreenState
                     ),
                   ),
                   const SizedBox(height: AppSpacing.space2),
-                  Wrap(
+                  // 칩이 줄을 똑같이 나눠 꽉 채운다
+                  Row(
                     spacing: AppSpacing.space2,
                     children: [
                       _buildFilterChip(
@@ -609,7 +611,14 @@ class _AdminNoticeManagementScreenState
     required bool selected,
     required VoidCallback onSelected,
   }) {
-    return SeedChip(label: label, selected: selected, onTap: onSelected);
+    return Expanded(
+      child: SeedChip(
+        label: label,
+        selected: selected,
+        expand: true,
+        onTap: onSelected,
+      ),
+    );
   }
 
   String _getStatusText(NoticeStatus status) {
