@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/approval.dart';
+import '../utils/approval_list_filter.dart';
 import '../services/api_service.dart';
 
 /// 목록 하나의 쪽 넘김 상태
@@ -43,6 +44,10 @@ class ApprovalProvider with ChangeNotifier {
   // Filters
   String? _statusFilter;
 
+  /// 결재함 기간 — 결재 관리에서 고른다. 기본은 서버 기본값과 같은 최근 1개월.
+  /// 넓히기만 하는 선택지라 같은 목록으로 세는 '내 차례' 배지가 줄지 않는다(approval_list_filter.dart).
+  ApprovalPeriod _inboxPeriod = ApprovalPeriod.month1;
+
   // Getters
   List<ApprovalRequest> get approvalRequests => _approvalRequests;
   List<ApprovalRequest> get myApprovalRequests => _myApprovalRequests;
@@ -57,6 +62,7 @@ class ApprovalProvider with ChangeNotifier {
   bool get hasMore => _inbox.hasMore;
   bool get myHasMore => _mine.hasMore;
   String? get statusFilter => _statusFilter;
+  ApprovalPeriod get inboxPeriod => _inboxPeriod;
 
   // 대기중 결재 개수
   int get pendingCount => _approvalRequests
@@ -110,6 +116,17 @@ class ApprovalProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// 결재함 기간을 바꾸고 다시 받는다
+  Future<void> setInboxPeriod(
+    ApprovalPeriod period, {
+    required String companyId,
+  }) async {
+    if (_inboxPeriod == period) return;
+    _inboxPeriod = period;
+    notifyListeners();
+    await loadApprovalRequests(companyId: companyId, refresh: true);
+  }
+
   void clearFilters() {
     _statusFilter = null;
     notifyListeners();
@@ -157,8 +174,8 @@ class ApprovalProvider with ChangeNotifier {
 
     try {
       if (refresh) {
+        // 목록은 새 응답이 올 때 바꾼다 — 먼저 비우면 다시 받는 동안 결재함·홈 '내 차례'가 잠깐 0으로 깜빡인다
         _inbox.reset();
-        _approvalRequests.clear();
       }
 
       if (!_inbox.hasMore && !refresh) return;
@@ -166,10 +183,13 @@ class ApprovalProvider with ChangeNotifier {
       setLoading(true);
       clearError();
 
+      final now = DateTime.now();
       final response = await _api.getApprovalRequests(
         companyId: companyId,
         status: _statusFilter,
         page: _inbox.page,
+        startDate: _inboxPeriod.startDateParam(now),
+        endDate: _inboxPeriod.endDateParam(now),
       );
 
       print('[ApprovalProvider] 결재 요청 목록 응답: $response');

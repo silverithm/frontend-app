@@ -920,6 +920,26 @@ class ApiService {
     });
   }
 
+  /// 알림함 한 쪽 — 받는 사람은 서버가 토큰으로 정한다(관리자는 두 식별자 모두).
+  /// [kind]: approval·vacation·chat·notice·work, 비우면 전부. 응답 {notifications, hasMore, unreadCount}.
+  /// 예전 [getNotifications]는 그 사람 알림을 통째로(많게는 1만 건) 받았다 — 2026-11-28.
+  Future<Map<String, dynamic>> getNotificationInbox({
+    String? kind,
+    int? beforeId,
+    int size = 30,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/notifications/mine/inbox',
+      ).replace(queryParameters: {
+        if (kind != null && kind.isNotEmpty) 'kind': kind,
+        if (beforeId != null) 'beforeId': beforeId.toString(),
+        'size': size.toString(),
+      });
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
   // 전체 알림 읽음 처리
   Future<Map<String, dynamic>> markAllNotificationsAsRead({
     required String userId,
@@ -2193,6 +2213,9 @@ class ApiService {
     String? status,
     int page = 0,
     int size = 20,
+    // 기간(yyyy-MM-dd) — 비우면 서버 기본값(최근 1개월)
+    String? startDate,
+    String? endDate,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final queryParams = {
@@ -2203,6 +2226,10 @@ class ApiService {
 
       if (status != null && status.isNotEmpty) {
         queryParams['status'] = status;
+      }
+      if (startDate != null && endDate != null) {
+        queryParams['startDate'] = startDate;
+        queryParams['endDate'] = endDate;
       }
 
       final uri = Uri.parse(

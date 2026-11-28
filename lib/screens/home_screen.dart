@@ -135,10 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (!mounted) return;
 
-      context.read<NotificationProvider>().loadNotifications(
-        user.id,
-        alsoUserId: user.chatUserId,
-      );
+      context.read<NotificationProvider>().loadNotifications();
       context.read<NoticeProvider>().loadUnreadNoticeCount(
         companyId: companyId,
         userId: user.id,

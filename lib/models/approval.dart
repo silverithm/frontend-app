@@ -151,6 +151,9 @@ class ApprovalRequest {
   final int id;
   final int companyId;
   final int templateId;
+
+  /// 양식 이름 — 서버 목록 응답에 실려 온다(결재 관리의 '양식' 거르기). 옛 캐시·상세에는 없을 수 있다
+  final String? templateName;
   final String title;
   final String requesterId;
   final String requesterName;
@@ -178,6 +181,7 @@ class ApprovalRequest {
     required this.id,
     required this.companyId,
     required this.templateId,
+    this.templateName,
     required this.title,
     required this.requesterId,
     required this.requesterName,
@@ -231,6 +235,10 @@ class ApprovalRequest {
       id: id,
       companyId: parseIntField(json['companyId']),
       templateId: parseIntField(json['templateId']),
+      templateName: () {
+        final raw = json['templateName']?.toString().trim() ?? '';
+        return raw.isEmpty ? null : raw;
+      }(),
       title: json['title']?.toString() ?? '',
       requesterId: json['requesterId']?.toString() ?? '',
       requesterName: json['requesterName']?.toString() ?? '',
@@ -298,6 +306,7 @@ class ApprovalRequest {
       'id': id,
       'companyId': companyId,
       'templateId': templateId,
+      if (templateName != null) 'templateName': templateName,
       'title': title,
       'requesterId': requesterId,
       'requesterName': requesterName,
@@ -347,6 +356,7 @@ class ApprovalRequest {
     int? id,
     int? companyId,
     int? templateId,
+    String? templateName,
     String? title,
     String? requesterId,
     String? requesterName,
@@ -365,6 +375,7 @@ class ApprovalRequest {
       id: id ?? this.id,
       companyId: companyId ?? this.companyId,
       templateId: templateId ?? this.templateId,
+      templateName: templateName ?? this.templateName,
       title: title ?? this.title,
       requesterId: requesterId ?? this.requesterId,
       requesterName: requesterName ?? this.requesterName,

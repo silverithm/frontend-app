@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_app/providers/approval_provider.dart';
 import 'package:frontend_app/services/api_service.dart';
+import 'package:frontend_app/utils/approval_list_filter.dart';
 
 Map<String, dynamic> _doc(int id, String requesterId) => {
   'id': id,
@@ -20,14 +21,19 @@ class _FakeApprovalApi implements ApiService {
   int minePages = 1;
   final List<String> calls = [];
 
+  final List<String?> startDates = [];
+
   @override
   Future<Map<String, dynamic>> getApprovalRequests({
     required String companyId,
     String? status,
     int page = 0,
     int size = 20,
+    String? startDate,
+    String? endDate,
   }) async {
     calls.add('inbox:$page');
+    startDates.add(startDate);
     return {
       'content': [_doc(100 + page, '7')],
       'totalPages': inboxPages,
@@ -88,6 +94,24 @@ void main() {
     expect(api.calls, ['inbox:0', 'inbox:1', 'mine:0', 'mine:1', 'inbox:2']);
     expect(provider.myHasMore, isFalse);
     expect(provider.hasMore, isFalse);
+  });
+
+  test('기간을 넓히면 시작일을 실어 처음부터 다시 받고, 다시 받는 동안 옛 목록을 비우지 않는다', () async {
+    await provider.loadApprovalRequests(companyId: '1', refresh: true);
+    expect(api.startDates.single, isNull); // 1개월 = 서버 기본값, 날짜를 안 보낸다
+
+    final pending = provider.setInboxPeriod(ApprovalPeriod.month6, companyId: '1');
+    // 받는 중에도 홈 '내 차례'가 세는 목록이 0으로 깜빡이지 않는다
+    expect(provider.approvalRequests, isNotEmpty);
+    await pending;
+
+    expect(provider.inboxPeriod, ApprovalPeriod.month6);
+    expect(api.calls, ['inbox:0', 'inbox:0']);
+    expect(api.startDates.last, isNotNull);
+
+    // 같은 기간을 또 고르면 다시 부르지 않는다
+    await provider.setInboxPeriod(ApprovalPeriod.month6, companyId: '1');
+    expect(api.calls.length, 2);
   });
 
   test('reset하면 두 목록 모두 처음부터', () async {

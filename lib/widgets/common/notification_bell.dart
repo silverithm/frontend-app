@@ -12,6 +12,7 @@ import 'app_sheet_frame.dart';
 import 'app_skeleton.dart';
 import 'app_tag.dart';
 import 'member_avatar.dart';
+import '../seed/seed_chip.dart';
 
 class NotificationBell extends StatelessWidget {
   final Color? iconColor;
@@ -102,14 +103,18 @@ class NotificationBell extends StatelessWidget {
       for (final n in notificationProvider.notifications)
         if (n.isUnread) n.id,
     };
+    // 지난번에 종류 칩을 골라 두었으면 '전체'부터 다시 — 종은 늘 전체 알림으로 열린다
+    if (notificationProvider.kind != NotificationKind.all) {
+      notificationProvider.selectKind(NotificationKind.all);
+    }
     if (authProvider.currentUser != null) {
       final userId = authProvider.currentUser!.id.toString();
       // 관리자는 알림이 두 식별자(원시 id, admin_<id>)로 나뉘어 저장된다 — 둘 다 봐야 한다
       final chatUserId = authProvider.currentUser!.chatUserId;
       // 즉시 모두 읽음 처리 (UI 배지 즉시 사라짐)
       notificationProvider.markAllAsRead(userId, alsoUserId: chatUserId).then((_) {
-        // API 완료 후 알림 목록 새로고침
-        notificationProvider.loadNotifications(userId, alsoUserId: chatUserId);
+        // API 완료 후 알림 목록 새로고침 — 종을 새로 열면 '전체'부터
+        notificationProvider.loadNotifications(resetKind: true);
       });
     }
 
@@ -160,6 +165,10 @@ class NotificationSheet extends StatelessWidget {
               const SizedBox(height: AppSpacing.space2_5),
               const Center(child: AppSheetHandle()),
               _SheetHeader(newCount: newCount),
+              _KindChips(
+                selected: provider.kind,
+                onSelected: provider.selectKind,
+              ),
               Flexible(child: _buildBody(context, provider, items, media)),
             ],
           );
@@ -210,39 +219,49 @@ class NotificationSheet extends StatelessWidget {
     }
 
     if (items.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.only(bottom: AppSpacing.space8),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.space8),
         child: AppEmptyState(
           icon: Icons.notifications_off_outlined,
-          title: '알림이 없습니다',
+          title: provider.kind == NotificationKind.all
+              ? '알림이 없습니다'
+              : '${provider.kind.label} 알림이 없습니다',
           topSpacing: AppSpacing.space8,
         ),
       );
     }
 
     final sections = groupNotificationsByDay(items, now ?? DateTime.now());
-    return ListView(
-      shrinkWrap: true,
-      padding: EdgeInsets.only(bottom: AppSpacing.space4 + media.padding.bottom),
-      children: [
-        for (final section in sections) ...[
-          _SectionLabel(section.label),
-          for (final n in section.items)
-            _NotificationRow(
-              notification: n,
-              isNew: newIds.contains(n.id),
-              onTap: () {
-                if (n.isUnread) provider.markAsRead(n.id);
-                _navigateByType(
-                  context,
-                  n.type,
-                  n.relatedEntityId,
-                  relatedEntityType: n.relatedEntityType,
-                );
-              },
-            ),
+    // 30건씩 받는다 — 끝 가까이 내리면 다음 쪽을 이어 붙인다
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < 320) provider.loadMore();
+        return false;
+      },
+      child: ListView(
+        shrinkWrap: true,
+        padding: EdgeInsets.only(bottom: AppSpacing.space4 + media.padding.bottom),
+        children: [
+          for (final section in sections) ...[
+            _SectionLabel(section.label),
+            for (final n in section.items)
+              _NotificationRow(
+                notification: n,
+                isNew: newIds.contains(n.id),
+                onTap: () {
+                  if (n.isUnread) provider.markAsRead(n.id);
+                  _navigateByType(
+                    context,
+                    n.type,
+                    n.relatedEntityId,
+                    relatedEntityType: n.relatedEntityType,
+                  );
+                },
+              ),
+          ],
+          if (provider.hasMore) _MoreFooter(provider: provider),
         ],
-      ],
+      ),
     );
   }
 
@@ -365,6 +384,70 @@ class _SheetHeader extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 종류 칩 한 줄 — 전체·결재·휴무·채팅·공지·회의록·업무·일정. 채팅이 9할이라 다른 알림이 묻혔다(2026-11-28).
+class _KindChips extends StatelessWidget {
+  const _KindChips({required this.selected, required this.onSelected});
+  final NotificationKind selected;
+  final ValueChanged<NotificationKind> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.space5,
+        AppSpacing.space1,
+        AppSpacing.space5,
+        AppSpacing.space2,
+      ),
+      child: Row(
+        children: [
+          for (final kind in NotificationKind.values) ...[
+            if (kind != NotificationKind.values.first)
+              const SizedBox(width: AppSpacing.space2),
+            SeedChip(
+              label: kind.label,
+              size: SeedChipSize.small,
+              selected: kind == selected,
+              onTap: () => onSelected(kind),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 목록 끝 — 다음 쪽을 받는 중이면 작은 스피너, 아니면 '더 보기'(내려서 자동으로 안 받아졌을 때 누른다)
+class _MoreFooter extends StatelessWidget {
+  const _MoreFooter({required this.provider});
+  final NotificationProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space3),
+      child: Center(
+        child: provider.isLoadingMore
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : TextButton(
+                onPressed: provider.loadMore,
+                child: Text(
+                  '더 보기',
+                  style: AppTypography.labelLarge.copyWith(
+                    color: AppSemanticColors.textSecondary,
+                  ),
+                ),
+              ),
       ),
     );
   }

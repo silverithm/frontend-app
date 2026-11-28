@@ -124,19 +124,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
         if (!mounted) return;
         // 초기 알림 로드
-        context.read<NotificationProvider>().loadNotifications(
-          authProvider.currentUser!.id.toString(),
-          // 관리자는 알림이 두 식별자로 나뉘어 저장된다 — 한쪽만 보면 절반이 안 보인다
-          alsoUserId: authProvider.currentUser!.chatUserId,
-        );
+        context.read<NotificationProvider>().loadNotifications();
 
         // FCM 포그라운드 메시지 콜백 설정
         FCMService().onForegroundMessage = (message) {
           if (mounted && authProvider.currentUser != null) {
-            context.read<NotificationProvider>().loadNotifications(
-              authProvider.currentUser!.id.toString(),
-              alsoUserId: authProvider.currentUser!.chatUserId,
-            );
+            context.read<NotificationProvider>().loadNotifications();
 
             // 채팅 푸시면 목록도 갱신 — 소켓 구독이 이미 대부분 처리하지만,
             // 아직 참여자로 반영 안 된 새 방 등을 위한 안전망. 디바운스로 과호출 방지.
@@ -173,11 +166,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final authProvider = context.read<AuthProvider>();
       if (authProvider.currentUser != null) {
-        context.read<NotificationProvider>().loadNotifications(
-          authProvider.currentUser!.id.toString(),
-          // 관리자는 알림이 두 식별자로 나뉘어 저장된다 — 한쪽만 보면 절반이 안 보인다
-          alsoUserId: authProvider.currentUser!.chatUserId,
-        );
+        context.read<NotificationProvider>().loadNotifications();
 
         // 백그라운드에 있는 동안 놓친 채팅 메시지(소켓 미연결 구간)를 위한 안전망
         final companyId = authProvider.currentUser!.company?.id ?? '1';

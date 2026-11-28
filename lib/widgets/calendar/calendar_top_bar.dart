@@ -66,7 +66,7 @@ class CalendarTabToggle extends StatelessWidget {
 
 /// 일정 탭 한 줄 머리(2026-11-15) — 초록 띠 한 줄에 다 넣는다.
 ///
-/// `11월 / 2026년 · [근무|일정] ······ 필터 · 펼치기 · 오늘`
+/// `11월 / 2026년 · [근무|일정] ······ (검색) · 필터 · 펼치기 · 오늘`
 ///
 /// - 달 넘기기는 달력을 좌우로 쓸어서(‹ › 없음). 화면 읽기는 달 이름에서 위아래로 쓸어 넘긴다.
 /// - 필터·펼치기는 아이콘만, 켜져 있으면 흰 원으로 채운다. 무엇이 걸렸는지는 달 이름 아래 작은 줄에.
@@ -89,6 +89,7 @@ class CalendarOneLineHeader extends StatelessWidget {
     required this.onNext,
     this.subtitleDone = false,
     this.leading,
+    this.onSearch,
   });
 
   final DateTime month;
@@ -108,6 +109,9 @@ class CalendarOneLineHeader extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final Widget? leading;
+
+  /// 있으면 필터 앞에 돋보기 — 월간일정 검색(2026-11-28). 근무 탭에는 없다.
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +147,12 @@ class CalendarOneLineHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.space1),
+            if (onSearch != null)
+              _BarIcon(
+                icon: Icons.search_rounded,
+                tooltip: '일정 검색',
+                onTap: onSearch!,
+              ),
             _BarIcon(
               icon: Icons.filter_list_rounded,
               tooltip: filterTooltip,

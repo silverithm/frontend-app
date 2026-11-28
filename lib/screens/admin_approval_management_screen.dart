@@ -12,10 +12,12 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/admin_utils.dart';
 import '../utils/app_haptics.dart';
+import '../utils/approval_list_filter.dart';
 import '../utils/korean_keep_all.dart';
 import '../utils/permissions.dart';
 import '../widgets/approval/signature_confirm_sheet.dart';
 import '../widgets/approval/approval_status_badge.dart';
+import '../widgets/common/app_action_sheet.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/common/app_dialog.dart';
 import '../widgets/common/app_list_entrance.dart';
@@ -44,6 +46,10 @@ class _AdminApprovalManagementScreenState
   String _statusFilter = 'pending';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+
+  /// 양식 거르기(null = 전체). 받은 결재함 안에서만 거른다 — 서버로 보내 목록 자체를 좁히면
+  /// 같은 목록으로 세는 '내 차례' 배지(홈·하단 탭)까지 그 양식만 세게 된다.
+  int? _templateFilter;
 
   // 선택 관리
   Set<int> _selectedRequests = {};
@@ -152,15 +158,20 @@ class _AdminApprovalManagementScreenState
     }
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  /// [viaPull] — 당겨서 새로고침이면 당김 표시가 이미 돌고 있으니 화면을 스피너로 바꾸지 않는다
+  Future<void> _loadData({bool viaPull = false}) async {
+    if (!viaPull) setState(() => _isLoading = true);
 
     try {
       final authProvider = context.read<AuthProvider>();
       final approvalProvider = context.read<ApprovalProvider>();
 
       final companyId = authProvider.currentUser?.company?.id?.toString() ?? '';
-      await approvalProvider.loadApprovalRequests(companyId: companyId);
+      // refresh: 한 번 받은 뒤엔 '더 없음'으로 남아, 당겨서 새로고침해도 아무것도 다시 받지 않았다
+      await approvalProvider.loadApprovalRequests(
+        companyId: companyId,
+        refresh: true,
+      );
     } catch (e) {
       if (mounted) {
         AppSnackBar.showError(context, message: '데이터 로드 실패: $e');
@@ -195,6 +206,13 @@ class _AdminApprovalManagementScreenState
       }).toList();
     }
 
+    // 양식 필터링
+    if (_templateFilter != null) {
+      filtered = filtered
+          .where((r) => r.templateId == _templateFilter)
+          .toList();
+    }
+
     // 검색 필터링
     if (_searchQuery.isNotEmpty) {
       final searchLower = _searchQuery.toLowerCase();
@@ -225,6 +243,9 @@ class _AdminApprovalManagementScreenState
     }
     if (_searchQuery.isNotEmpty) {
       return '검색 결과가 없습니다';
+    }
+    if (_templateFilter != null) {
+      return '이 기간에 고른 양식의 문서가 없습니다';
     }
     return '결재 요청이 없습니다';
   }
@@ -512,7 +533,7 @@ class _AdminApprovalManagementScreenState
         );
 
         return AppRefreshIndicator(
-          onRefresh: _loadData,
+          onRefresh: () => _loadData(viaPull: true),
           child: CustomScrollView(
             slivers: [
               // "내 차례" 배너 — 지금 처리해야 할 문서가 있으면 눈에 띄게
@@ -697,6 +718,10 @@ class _AdminApprovalManagementScreenState
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.space2),
+
+          // 기간·양식 — 예전엔 최근 1개월(서버 기본값)만 받아 그 앞 문서는 앱에서 찾을 수 없었다
+          _buildScopeRow(),
           const SizedBox(height: AppSpacing.space2_5),
 
           // 검색 필드
@@ -723,6 +748,95 @@ class _AdminApprovalManagementScreenState
           ),
         ],
       ),
+    );
+  }
+
+  /// 기간 칩 · 양식 칩 한 줄. 기본값이 아니면 칩이 틸로 차서 '좁혀/넓혀 보는 중'이 보인다.
+  Widget _buildScopeRow() {
+    final approvalProvider = context.watch<ApprovalProvider>();
+    final period = approvalProvider.inboxPeriod;
+    final options = approvalTemplateOptions(approvalProvider.approvalRequests);
+    String? templateName;
+    for (final o in options) {
+      if (o.templateId == _templateFilter) templateName = o.name;
+    }
+    return Wrap(
+      spacing: AppSpacing.space2,
+      runSpacing: AppSpacing.space2,
+      children: [
+        SeedChip(
+          label: period.label,
+          size: SeedChipSize.small,
+          prefixIcon: Icons.date_range_outlined,
+          selected: period != ApprovalPeriod.month1,
+          onTap: () => _pickPeriod(period),
+        ),
+        if (options.isNotEmpty || _templateFilter != null)
+          SeedChip(
+            label: templateName == null
+                ? '양식 전체'
+                : shortTemplateLabel(templateName),
+            size: SeedChipSize.small,
+            prefixIcon: Icons.description_outlined,
+            selected: _templateFilter != null,
+            onTap: () => _pickTemplate(options),
+          ),
+      ],
+    );
+  }
+
+  void _pickPeriod(ApprovalPeriod current) {
+    showAppActionSheet(
+      context,
+      title: '기간',
+      actions: [
+        for (final p in ApprovalPeriod.values)
+          AppSheetAction(
+            icon: p == current
+                ? Icons.check_rounded
+                : Icons.date_range_outlined,
+            label: p.label,
+            onSelected: () => _changePeriod(p),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _changePeriod(ApprovalPeriod period) async {
+    final approvalProvider = context.read<ApprovalProvider>();
+    if (approvalProvider.inboxPeriod == period) return;
+    final companyId =
+        context.read<AuthProvider>().currentUser?.company?.id ?? '';
+    setState(() => _isLoading = true);
+    try {
+      await approvalProvider.setInboxPeriod(period, companyId: companyId);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _pickTemplate(List<ApprovalTemplateOption> options) {
+    showAppActionSheet(
+      context,
+      title: '양식',
+      actions: [
+        AppSheetAction(
+          icon: _templateFilter == null
+              ? Icons.check_rounded
+              : Icons.description_outlined,
+          label: '양식 전체',
+          onSelected: () => setState(() => _templateFilter = null),
+        ),
+        for (final o in options)
+          AppSheetAction(
+            icon: o.templateId == _templateFilter
+                ? Icons.check_rounded
+                : Icons.description_outlined,
+            label: o.name,
+            description: '${o.count}건',
+            onSelected: () => setState(() => _templateFilter = o.templateId),
+          ),
+      ],
     );
   }
 

@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/admin_utils.dart';
+import '../utils/chat_room_search.dart';
 import '../widgets/common/app_action_sheet.dart';
 import '../widgets/common/app_segmented_tabs.dart';
 import '../widgets/common/carev_app_bar.dart';
@@ -15,6 +16,7 @@ import '../widgets/common/app_dialog.dart';
 import '../widgets/common/app_empty_state.dart';
 import '../widgets/common/app_list_entrance.dart';
 import '../widgets/common/app_refresh.dart';
+import '../widgets/common/app_search_bar.dart';
 import '../widgets/common/app_snackbar.dart';
 import '../widgets/seed/seed_button.dart';
 import '../widgets/chat/chat_list_row.dart';
@@ -41,6 +43,10 @@ class _ChatRoomListScreenState extends State<ChatRoomListScreen>
 
   // dispose 안전을 위해 provider 캐시
   late final ChatProvider _chatProvider;
+
+  /// 방 목록 검색 — 방이 많아지면(관리자 136개) 내려서 찾기 어려웠다(2026-11-28)
+  final TextEditingController _roomSearchController = TextEditingController();
+  String _roomQuery = '';
 
   @override
   void initState() {
@@ -82,6 +88,7 @@ class _ChatRoomListScreenState extends State<ChatRoomListScreen>
   void dispose() {
     _chatProvider.unsubscribeFromRoomList();
     _tabController.dispose();
+    _roomSearchController.dispose();
     super.dispose();
   }
 
@@ -206,39 +213,66 @@ class _ChatRoomListScreenState extends State<ChatRoomListScreen>
           return _buildEmptyState();
         }
 
-        return AppRefreshIndicator(
-          onRefresh: _loadChatRooms,
-          // 방 줄이 처음 한 번만 차례로 떠오른다(흰 카드는 그대로, 카드 안 줄만)
-          child: AppListEntrance(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: AppSpacing.space6),
-            itemCount: chatProvider.chatRooms.length,
-            itemBuilder: (context, index) {
-              final rooms = chatProvider.chatRooms;
-              final room = rooms[index];
-              // 고정한 방은 목록 맨 위에 모여 있다 — 고정 묶음과 나머지를 흰 카드 둘로 나눈다(구분선 대신 간격).
-              // 줄마다 자기 몫의 카드 조각을 그려 ListView.builder가 보이는 줄만 만든다.
-              final isGroupStart =
-                  index == 0 || rooms[index - 1].pinned != room.pinned;
-              final isGroupEnd =
-                  index + 1 >= rooms.length ||
-                  rooms[index + 1].pinned != room.pinned;
-              return ChatCardSlice(
-                isFirst: isGroupStart,
-                isLast: isGroupEnd,
-                gapAfter: isGroupEnd && index + 1 < rooms.length,
-                dividerIndent: _fullBleedDividerIndent,
-                fullBleed: true,
-                child: AppListEntranceItem(
-                  index: index,
-                  child: _buildChatRoomTile(room, isAdmin),
-                ),
-              );
-            },
-          ),
-          ),
+        final rooms = filterChatRooms(chatProvider.chatRooms, _roomQuery);
+        return Column(
+          children: [
+            AppSearchBar(
+              controller: _roomSearchController,
+              label: '채팅방 검색',
+              placeholder: '채팅방·참여자 이름으로 찾기',
+              onChanged: (v) => setState(() => _roomQuery = v),
+              onClear: () {
+                _roomSearchController.clear();
+                setState(() => _roomQuery = '');
+              },
+            ),
+            Expanded(
+              child: rooms.isEmpty
+                  ? const AppEmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: '찾는 채팅방이 없어요',
+                      description: '다른 이름으로 찾아보세요',
+                    )
+                  : _buildRoomList(rooms, isAdmin),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildRoomList(List<ChatRoom> rooms, bool isAdmin) {
+    return AppRefreshIndicator(
+      onRefresh: _loadChatRooms,
+      // 방 줄이 처음 한 번만 차례로 떠오른다(흰 카드는 그대로, 카드 안 줄만)
+      child: AppListEntrance(
+        child: ListView.builder(
+          padding: const EdgeInsets.only(bottom: AppSpacing.space6),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          itemCount: rooms.length,
+          itemBuilder: (context, index) {
+            final room = rooms[index];
+            // 고정한 방은 목록 맨 위에 모여 있다 — 고정 묶음과 나머지를 흰 카드 둘로 나눈다(구분선 대신 간격).
+            // 줄마다 자기 몫의 카드 조각을 그려 ListView.builder가 보이는 줄만 만든다.
+            final isGroupStart =
+                index == 0 || rooms[index - 1].pinned != room.pinned;
+            final isGroupEnd =
+                index + 1 >= rooms.length ||
+                rooms[index + 1].pinned != room.pinned;
+            return ChatCardSlice(
+              isFirst: isGroupStart,
+              isLast: isGroupEnd,
+              gapAfter: isGroupEnd && index + 1 < rooms.length,
+              dividerIndent: _fullBleedDividerIndent,
+              fullBleed: true,
+              child: AppListEntranceItem(
+                index: index,
+                child: _buildChatRoomTile(room, isAdmin),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 

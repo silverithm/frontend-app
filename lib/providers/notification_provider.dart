@@ -2,15 +2,52 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../services/api_service.dart';
 
+/// 알림함 종류 칩 — 서버 kind 값과 화면 이름. 순서가 칩 순서다.
+enum NotificationKind {
+  all(null, '전체'),
+  approval('approval', '결재'),
+  vacation('vacation', '휴무'),
+  chat('chat', '채팅'),
+  notice('notice', '공지·회의록'),
+  work('work', '업무·일정');
+
+  const NotificationKind(this.query, this.label);
+
+  /// 서버에 보내는 값(null = 전부)
+  final String? query;
+  final String label;
+}
+
 class NotificationProvider with ChangeNotifier {
+  NotificationProvider({ApiService? apiService})
+    : _api = apiService ?? ApiService();
+
+  final ApiService _api;
+
   List<NotificationItem> _notifications = [];
   bool _isLoading = false;
   String _errorMessage = '';
 
+  /// 지금 보고 있는 종류 칩
+  NotificationKind _kind = NotificationKind.all;
+
+  /// 더 앞 알림이 서버에 남아 있다
+  bool _hasMore = false;
+  bool _isLoadingMore = false;
+
+  /// 안 읽은 알림 수(종류와 상관없이 전체) — 한 쪽만 받으므로 서버가 센 값을 쓴다
+  int _unreadCount = 0;
+
+  /// 늦게 도착한 응답이 새 요청 결과를 덮지 않게 요청마다 번호를 붙인다
+  int _generation = 0;
+
   List<NotificationItem> get notifications => _notifications;
   bool get isLoading => _isLoading;
   String get errorMessage => _errorMessage;
-  int get unreadCount => _notifications.where((n) => n.isUnread).length;
+  int get unreadCount => _unreadCount;
+  NotificationKind get kind => _kind;
+  bool get hasMore => _hasMore;
+  bool get isLoadingMore => _isLoadingMore;
 
   void setLoading(bool loading) {
     _isLoading = loading;
@@ -27,65 +64,106 @@ class NotificationProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// 알림함을 채운다.
+  /// 알림함 첫 쪽을 다시 받는다(지금 고른 종류). [resetKind]면 '전체'로 돌아간다 — 종을 새로 열 때.
   ///
-  /// [alsoUserId]는 같은 사람의 **다른 식별자**다. 관리자는 채팅·결재 상신·가입 요청·휴가
-  /// 신청 알림이 채팅 규약(admin_<id>)으로 저장되고, 공지·회의록·휴가 결과는 원시 id로
-  /// 저장된다. 한 쪽만 조회하면 나머지 절반이 통째로 안 보인다.
-  Future<void> loadNotifications(String userId, {String? alsoUserId}) async {
+  /// 예전엔 사람 id로 알림을 통째로 받았다. 관리자는 1만 건 가까이(9할이 채팅)를 앱을 켤 때·돌아올 때·
+  /// 앱을 보는 중 푸시가 올 때마다 다시 받았다(2026-11-28). 이제 30건씩, 받는 사람은 서버가 토큰으로 정한다
+  /// (관리자의 두 식별자 — 원시 id와 admin_ id — 도 서버가 함께 본다).
+  Future<void> loadNotifications({bool resetKind = false}) async {
+    if (resetKind) _kind = NotificationKind.all;
+    final generation = ++_generation;
     try {
       setLoading(true);
       clearError();
 
-      final ids = <String>{userId, if (alsoUserId != null) alsoUserId};
+      final response = await _api.getNotificationInbox(kind: _kind.query);
+      if (generation != _generation) return; // 그새 종류를 바꿨다
 
-      final merged = <String, NotificationItem>{};
-      Object? lastError;
-
-      for (final id in ids) {
-        try {
-          final response = await ApiService().getNotifications(userId: id);
-          final list = response['notifications'];
-          if (list is List) {
-            for (final n in list) {
-              final item = NotificationItem.fromJson(n as Map<String, dynamic>);
-              merged[item.id] = item; // 같은 알림이 두 번 잡히면 하나로
-            }
-          }
-        } catch (e) {
-          // 한쪽 조회가 실패해도 다른 쪽 알림은 보여준다
-          lastError = e;
-        }
-      }
-
-      if (merged.isEmpty && lastError != null) {
-        throw lastError;
-      }
-
-      _notifications = merged.values.toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
+      _notifications = _parseItems(response['notifications']);
+      _hasMore = response['hasMore'] == true;
+      _unreadCount =
+          _parseCount(response['unreadCount']) ??
+          _notifications.where((n) => n.isUnread).length;
       notifyListeners();
     } catch (e) {
+      if (generation != _generation) return;
       setError('알림을 불러올 수 없습니다: $e');
       _notifications = [];
+      _hasMore = false;
       notifyListeners();
     } finally {
-      setLoading(false);
+      if (generation == _generation) setLoading(false);
     }
   }
+
+  /// 종류 칩을 바꾼다 — 그 종류의 첫 쪽부터
+  Future<void> selectKind(NotificationKind kind) async {
+    if (_kind == kind && _notifications.isNotEmpty) return;
+    _kind = kind;
+    _notifications = [];
+    _hasMore = false;
+    notifyListeners();
+    await loadNotifications();
+  }
+
+  /// 다음 쪽(더 앞 알림)을 이어 붙인다
+  Future<void> loadMore() async {
+    if (!_hasMore || _isLoadingMore || _isLoading || _notifications.isEmpty) {
+      return;
+    }
+    final lastId = int.tryParse(_notifications.last.id);
+    if (lastId == null) return;
+    final generation = _generation;
+    _isLoadingMore = true;
+    notifyListeners();
+    try {
+      final response = await _api.getNotificationInbox(
+        kind: _kind.query,
+        beforeId: lastId,
+      );
+      if (generation != _generation) return;
+      final seen = {for (final n in _notifications) n.id};
+      _notifications = [
+        ..._notifications,
+        ..._parseItems(
+          response['notifications'],
+        ).where((n) => !seen.contains(n.id)),
+      ];
+      _hasMore = response['hasMore'] == true;
+      final count = _parseCount(response['unreadCount']);
+      if (count != null) _unreadCount = count;
+    } catch (e) {
+      // 다음 쪽만 실패 — 받은 목록은 그대로 두고, 끝까지 내리면 다시 시도한다
+      print('[NotificationProvider] 다음 쪽 받기 실패: $e');
+    } finally {
+      _isLoadingMore = false;
+      notifyListeners();
+    }
+  }
+
+  static List<NotificationItem> _parseItems(Object? raw) {
+    if (raw is! List) return [];
+    return [
+      for (final n in raw)
+        if (n is Map) NotificationItem.fromJson(Map<String, dynamic>.from(n)),
+    ];
+  }
+
+  static int? _parseCount(Object? raw) =>
+      raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
 
   Future<void> markAsRead(String notificationId) async {
     final index = _notifications.indexWhere((n) => n.id == notificationId);
     if (index == -1) return;
 
     // 즉시 UI 업데이트
+    if (_notifications[index].isUnread && _unreadCount > 0) _unreadCount--;
     _notifications[index].isUnread = false;
     notifyListeners();
 
     // 백엔드 API 호출
     try {
-      await ApiService().markNotificationAsRead(notificationId: notificationId);
+      await _api.markNotificationAsRead(notificationId: notificationId);
     } catch (e) {
       print('[NotificationProvider] 읽음 처리 API 실패: $e');
     }
@@ -98,12 +176,13 @@ class NotificationProvider with ChangeNotifier {
     for (var notification in _notifications) {
       notification.isUnread = false;
     }
+    _unreadCount = 0;
     notifyListeners();
 
     // 백엔드 API 호출
     for (final id in <String>{userId, if (alsoUserId != null) alsoUserId}) {
       try {
-        await ApiService().markAllNotificationsAsRead(userId: id);
+        await _api.markAllNotificationsAsRead(userId: id);
       } catch (e) {
         print('[NotificationProvider] 전체 읽음 처리 API 실패: $e');
       }

@@ -14,6 +14,9 @@ class AppSearchBar extends StatelessWidget {
   final VoidCallback onClear;
   final Widget? child;
 
+  /// 화면을 열자마자 검색칸에 글을 넣게 할 때(일정 검색)
+  final FocusNode? focusNode;
+
   const AppSearchBar({
     super.key,
     required this.controller,
@@ -22,6 +25,7 @@ class AppSearchBar extends StatelessWidget {
     required this.onChanged,
     required this.onClear,
     this.child,
+    this.focusNode,
   });
 
   @override
@@ -45,6 +49,7 @@ class AppSearchBar extends StatelessWidget {
                 label: label,
                 showLabel: false,
                 controller: controller,
+                focusNode: focusNode,
                 onChanged: onChanged,
                 placeholder: placeholder,
                 prefixIcon: Icons.search,

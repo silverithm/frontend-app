@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'schedule_search_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/vacation_provider.dart';
 import '../providers/schedule_provider.dart';
@@ -576,6 +577,7 @@ class _CalendarScreenState extends State<CalendarScreen>
           filterActive: filtered,
           filterTooltip: '일정 필터',
           onFilter: () => _openScheduleFilter(provider),
+          onSearch: _openScheduleSearch,
           expanded: _scheduleExpanded,
           onToggleExpanded: () =>
               setState(() => _scheduleExpanded = !_scheduleExpanded),
@@ -585,6 +587,20 @@ class _CalendarScreenState extends State<CalendarScreen>
         );
       },
     );
+  }
+
+  /// 일정 검색 — 고른 일정의 날짜로 달력을 옮기고 그 일정을 강조한다(알림에서 일정을 열 때와 같은 길)
+  Future<void> _openScheduleSearch() async {
+    final companyId =
+        context.read<AuthProvider>().currentUser?.company?.id ?? '1';
+    final picked = await Navigator.of(context).push<Schedule>(
+      MaterialPageRoute(
+        builder: (_) => ScheduleSearchScreen(companyId: companyId),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final day = picked.startDate;
+    _focusOn(DateTime(day.year, day.month, day.day), picked.id);
   }
 
   /// 걸린 일정 중 수행완료 수 — '완료 5/17'
