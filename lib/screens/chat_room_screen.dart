@@ -29,6 +29,8 @@ import '../theme/app_typography.dart';
 import '../utils/admin_utils.dart';
 import '../utils/message_links.dart';
 import '../utils/chat_date_jump.dart';
+import '../utils/chat_mention.dart';
+import '../utils/chat_task_strip.dart';
 import '../utils/chat_time_format.dart';
 import '../utils/file_download_open.dart';
 import '../utils/chat_image_url.dart';
@@ -54,6 +56,9 @@ import '../widgets/chat/chat_photo.dart';
 import '../widgets/chat/chat_photo_group.dart';
 import '../widgets/chat/chat_messages_skeleton.dart';
 import '../widgets/chat/chat_sender_header.dart';
+import '../widgets/chat/chat_task_strip.dart';
+import '../widgets/chat/mention_chip.dart';
+import '../widgets/chat/reply_quote_text.dart';
 import '../widgets/common/app_action_sheet.dart';
 import '../utils/app_haptics.dart';
 
@@ -82,7 +87,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
   // @멘션 — 입력 중인 '@뒤 글자'와 후보 목록
   String? _mentionQuery;
-  List<ChatParticipant> _mentionCandidates = [];
+  List<MentionOption> _mentionOptions = [];
 
   // 메시지 수정 중이면 그 메시지, 아니면 null(일반 전송 모드)
   ChatMessage? _editingMessage;
@@ -107,6 +112,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       _markAsRead();
       // 메시지 발신자 아바타 표시용 참가자 정보 로드
       _chatProvider.loadParticipants(widget.room.id);
+      // @팀·@어르신 후보 — 실패해도 직원 호출은 그대로 된다
+      _chatProvider.loadMentionTargets(widget.room.id);
     });
 
     _scrollController.addListener(_onScroll);
@@ -470,30 +477,30 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       if (_mentionQuery != null) {
         setState(() {
           _mentionQuery = null;
-          _mentionCandidates = [];
+          _mentionOptions = [];
         });
       }
       return;
     }
 
     final myId = context.read<AuthProvider>().currentUser?.chatUserId;
-    final participants = context.read<ChatProvider>().participants;
-    final lower = query.toLowerCase();
-
-    final candidates = participants
-        .where((p) => p.userId != myId)
-        .where((p) => query.isEmpty || p.userName.toLowerCase().contains(lower))
-        .take(5)
-        .toList();
+    final chat = context.read<ChatProvider>();
+    // 팀 · 직원 · 어르신 세 묶음 — 규칙은 utils/chat_mention.dart
+    final options = buildMentionOptions(
+      query: query,
+      participants: chat.participants,
+      targets: chat.mentionTargetsFor(widget.room.id),
+      myId: myId,
+    );
 
     setState(() {
       _mentionQuery = query;
-      _mentionCandidates = candidates;
+      _mentionOptions = options;
     });
   }
 
   /// 후보를 고르면 '@이름 '으로 바꿔 넣고 커서를 뒤로 옮긴다.
-  void _applyMention(ChatParticipant participant) {
+  void _applyMention(MentionOption option) {
     final text = _messageController.text;
     final cursor = _messageController.selection.baseOffset;
     if (cursor < 0) return;
@@ -502,7 +509,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     final atIndex = before.lastIndexOf('@');
     if (atIndex < 0) return;
 
-    final replacement = '@${participant.userName} ';
+    final replacement = '@${option.name} ';
     final newText = text.replaceRange(atIndex, cursor, replacement);
     final newCursor = atIndex + replacement.length;
 
@@ -513,12 +520,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
     setState(() {
       _mentionQuery = null;
-      _mentionCandidates = [];
+      _mentionOptions = [];
     });
   }
 
   Widget _buildMentionSuggestions() {
-    if (_mentionQuery == null || _mentionCandidates.isEmpty) {
+    if (_mentionQuery == null || _mentionOptions.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -535,22 +542,78 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         shrinkWrap: true,
         // 좌우 8 + 줄 좌우 12 = 글자가 가장자리에서 20
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
-        itemCount: _mentionCandidates.length,
+        itemCount: _mentionOptions.length,
         itemBuilder: (context, index) {
-          final participant = _mentionCandidates[index];
-          return SeedListCell(
-            leading: SeedAvatar(
-              name: participant.userName,
-              imageUrl: participant.profileImageUrl,
-              size: SeedAvatarSize.small,
-            ),
-            title: participant.userName,
-            showChevron: false,
-            onTap: () => _applyMention(participant),
+          final option = _mentionOptions[index];
+          // 묶음의 첫 줄 위에 제목(팀 · 직원 · 어르신)을 붙인다
+          final startsSection =
+              index == 0 || _mentionOptions[index - 1].kind != option.kind;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (startsSection)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.space3,
+                    AppSpacing.space2,
+                    AppSpacing.space3,
+                    AppSpacing.space1,
+                  ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      mentionSectionTitle(option.kind),
+                      style: AppTypography.labelMedium.copyWith(
+                        color: AppSemanticColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              SeedListCell(
+                leading: _buildMentionLeading(option),
+                title: option.name,
+                description: option.subtitle,
+                showChevron: false,
+                onTap: () => _applyMention(option),
+              ),
+            ],
           );
         },
       ),
     );
+  }
+
+  Widget _buildMentionLeading(MentionOption option) {
+    switch (option.kind) {
+      case MentionKind.member:
+        return SeedAvatar(
+          name: option.name,
+          imageUrl: option.participant?.profileImageUrl,
+          size: SeedAvatarSize.small,
+        );
+      case MentionKind.team:
+      case MentionKind.elder:
+        final isTeam = option.kind == MentionKind.team;
+        final colors = MentionChipColors.of(
+          isTeam ? MentionStyleKind.team : MentionStyleKind.elder,
+          onBrand: false,
+        );
+        return Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: colors.background,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            isTeam ? Icons.groups_rounded : Icons.elderly_rounded,
+            size: 18,
+            color: colors.foreground,
+            semanticLabel: isTeam ? '팀' : '어르신',
+          ),
+        );
+    }
   }
 
   /// 롱프레스 메뉴에서 '수정'을 고르면 입력창을 그 메시지의 수정 모드로 바꾼다.
@@ -4389,16 +4452,96 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     bool isMyMessage,
   ) {
     final body = _buildMessageBody(message, textColor, isMyMessage);
-    if (message.replyToId == null || message.isDeleted) return body;
+    final task = message.isDeleted ? null : message.task;
+    final hasQuote = message.replyToId != null && !message.isDeleted;
+    if (!hasQuote && task == null) return body;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildReplyQuote(message, textColor),
-        const SizedBox(height: AppSpacing.space1),
+        if (hasQuote) ...[
+          _buildReplyQuote(message, textColor),
+          const SizedBox(height: AppSpacing.space1),
+        ],
         body,
+        // 팀을 부른 글 — 말풍선 아래 업무 띠(내가 할게요·전달·완료·되돌리기)
+        if (task != null)
+          ChatTaskStrip(
+            task: task,
+            onBrand: isMyMessage,
+            onAction: (action) => _onTaskAction(message, action),
+          ),
       ],
+    );
+  }
+
+  /// 업무 띠 단추 — 서버가 돌려준 메시지로 provider가 말풍선을 갈아끼운다.
+  Future<void> _onTaskAction(ChatMessage message, ChatTaskAction action) async {
+    final chat = context.read<ChatProvider>();
+    final me = context.read<AuthProvider>().currentUser;
+    switch (action) {
+      case ChatTaskAction.take:
+        await chat.takeTask(message);
+      case ChatTaskAction.complete:
+        await chat.completeTask(message);
+      case ChatTaskAction.reopen:
+        await chat.reopenTask(message);
+      case ChatTaskAction.assign:
+        final picked = await _pickAssignee(message, me?.chatUserId);
+        if (picked == null || !mounted) return;
+        await chat.assignTask(
+          message,
+          userId: picked.userId,
+          userName: picked.userName,
+        );
+    }
+    if (!mounted) return;
+    if (chat.errorMessage.isNotEmpty) {
+      AppSnackBar.showError(context, message: chat.errorMessage);
+      chat.clearError();
+    }
+  }
+
+  /// 전달할 사람 고르기 — 그 업무의 팀 사람이 먼저
+  Future<ChatParticipant?> _pickAssignee(ChatMessage message, String? myId) {
+    final chat = context.read<ChatProvider>();
+    final candidates = orderAssignCandidates(
+      participants: chat.participants,
+      taskTeams: message.task?.teams ?? const [],
+      targets: chat.mentionTargetsFor(widget.room.id),
+      myId: myId,
+    );
+    return showAppSheet<ChatParticipant>(
+      context,
+      builder: (sheetContext) => AppSheetFrame(
+        title: '누구에게 전달할까요?',
+        children: [
+          const SizedBox(height: AppSpacing.space2),
+          if (candidates.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.space4),
+              child: Text(
+                '전달할 수 있는 사람이 없어요.',
+                style: AppTypography.bodyMedium.copyWith(
+                  color: AppSemanticColors.textSecondary,
+                ),
+              ),
+            ),
+          for (final p in candidates)
+            SeedListCell(
+              leading: SeedAvatar(
+                name: p.userName,
+                imageUrl: p.profileImageUrl,
+                size: SeedAvatarSize.small,
+              ),
+              title: p.userName,
+              description: p.position,
+              showChevron: false,
+              onTap: () => Navigator.of(sheetContext).pop(p),
+            ),
+        ],
+      ),
     );
   }
 
@@ -4459,10 +4602,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                               color: textColor.withValues(alpha: 0.85),
                             ),
                           ),
-                          // 두 줄로 잘라 "..."을 붙이지 않는다 — 무슨 말에 답한 건지 읽는 자리인데
-                          // 정작 그 말이 잘려 있으면 소용이 없다. 길면 아래로 흐른다.
-                          Text(
-                            keepAll(preview),
+                          // 3줄까지만 — 긴 글을 통째로 끌고 오면 답장 하나가 화면을 다 차지한다(11/28 요청).
+                          // 어느 말에 답했는지는 누르면 원본으로 데려가는 것으로 충분하다.
+                          ReplyQuoteText(
+                            preview,
+                            maxLines: kReplyQuoteBubbleMaxLines,
                             style: AppTypography.bodySmall.copyWith(
                               color: textColor.withValues(alpha: 0.75),
                             ),
@@ -4572,9 +4716,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
       case MessageType.text:
         // '수정됨'은 말풍선 밖 시각 위에 쌓는다(말풍선 안 둘째 줄은 틸 위에서 흐리고 말풍선만 키웠다).
-        return _buildTextWithMentions(message.content ?? '', textColor);
+        return _buildTextWithMentions(
+          message.content ?? '',
+          textColor,
+          isMine: isMyMessage,
+        );
       case MessageType.system:
-        return _buildTextWithMentions(message.content ?? '', textColor);
+        return _buildTextWithMentions(
+          message.content ?? '',
+          textColor,
+          isMine: isMyMessage,
+        );
     }
   }
 
@@ -4582,8 +4734,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   ///
   /// 링크가 그냥 글자였다 — 붙여 넣어도 눌리지 않았다. 언급과 링크가 한 글에
   /// 섞여 있을 수 있으므로 두 규칙을 한 번에 적용한다.
-  Widget _buildTextWithMentions(String content, Color textColor) {
+  Widget _buildTextWithMentions(
+    String content,
+    Color textColor, {
+    bool isMine = false,
+  }) {
     final myName = context.read<AuthProvider>().currentUser?.name ?? '';
+    // 아는 이름(직원·팀·어르신)으로 칩을 칠한다 — 규칙은 utils/chat_mention.dart, 색은 안1(B)
+    final chat = context.read<ChatProvider>();
+    final mentionNames = MentionNames.from(
+      participants: chat.participants,
+      targets: chat.mentionTargetsFor(widget.room.id),
+      myName: myName,
+    );
 
     final spans = <InlineSpan>[];
 
@@ -4605,33 +4768,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         continue;
       }
 
-      final text = part.text;
-      final matches = RegExp(r'@[^\s@]+').allMatches(text).toList();
-      var cursor = 0;
-
-      for (final match in matches) {
-        if (match.start > cursor) {
-          spans.add(TextSpan(text: keepAll(text.substring(cursor, match.start))));
+      for (final seg in tokenizeMentions(part.text, mentionNames)) {
+        if (seg.isMention) {
+          spans.add(
+            mentionChipSpan(text: seg.text, kind: seg.kind!, onBrand: isMine),
+          );
+        } else {
+          spans.add(TextSpan(text: keepAll(seg.text)));
         }
-
-        final mention = match.group(0)!;
-        final isMe = myName.isNotEmpty && mention == '@$myName';
-
-        spans.add(
-          TextSpan(
-            text: mention,
-            style: TextStyle(
-              fontWeight: AppTypography.fontWeightSemibold,
-              backgroundColor: isMe ? AppSemanticColors.statusWarningBackground : null,
-              color: isMe ? AppSemanticColors.statusWarningText : textColor,
-            ),
-          ),
-        );
-        cursor = match.end;
-      }
-
-      if (cursor < text.length) {
-        spans.add(TextSpan(text: keepAll(text.substring(cursor))));
       }
     }
 
@@ -4844,10 +4988,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                     color: AppSemanticColors.interactivePrimaryDefault,
                   ),
                 ),
-                Text(
+                ReplyQuoteText(
                   _replyPreviewText(target),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: kReplyQuoteComposerMaxLines,
                   style: AppTypography.bodySmall.copyWith(
                     color: AppSemanticColors.textTertiary,
                   ),

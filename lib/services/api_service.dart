@@ -3286,6 +3286,36 @@ class ApiService {
     });
   }
 
+  /// @호출 후보 — 팀(이 방에 참여자가 있는 팀만)과 기관 어르신
+  Future<Map<String, dynamic>> getChatMentionTargets(int roomId) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/chat/rooms/$roomId/mention-targets');
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
+  /// 팀 호출로 생긴 업무 조작 — action: take | assign | complete | reopen.
+  /// 갱신된 메시지가 돌아오고, 같은 내용이 TASK_UPDATED로도 방 전체에 퍼진다.
+  Future<Map<String, dynamic>> chatTaskAction({
+    required int messageId,
+    required String action,
+    String? userId,
+    String? userName,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/chat/messages/$messageId/task/$action',
+      );
+      return await http.post(
+        uri,
+        headers: await _getHeaders(),
+        body: action == 'assign'
+            ? json.encode({'userId': userId, 'userName': userName})
+            : null,
+      );
+    });
+  }
+
   // 메시지 삭제
   Future<Map<String, dynamic>> deleteChatMessage({
     required int roomId,

@@ -12,6 +12,7 @@ import '../services/socket_reconnect.dart';
 import '../services/chat_outbox.dart';
 import '../services/storage_service.dart';
 import '../utils/chat_date_jump.dart';
+import '../utils/chat_mention.dart';
 import '../utils/chat_message_pagination.dart';
 import '../utils/chat_room_sort.dart';
 
@@ -64,7 +65,11 @@ class ChatProvider with ChangeNotifier {
   /// shouldReconnectOnConnectivityChange).
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
-  ChatProvider() {
+  /// 업무 띠·@호출 후보 요청에만 쓴다 — 시험에서 가짜로 바꿔 끼운다(나머지는 예전처럼 ApiService()).
+  final ApiService _taskApi;
+
+  ChatProvider({ApiService? apiService})
+    : _taskApi = apiService ?? ApiService() {
     _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
       _onConnectivityChanged,
       onError: (Object e) => print('[ChatProvider] 연결성 감시 에러: $e'),
@@ -629,6 +634,19 @@ class ChatProvider with ChangeNotifier {
             _messages[index] = edited;
             notifyListeners();
           }
+        }
+        return;
+      }
+
+      // 팀 호출 업무가 바뀌었을 때 — 그 자리를 새 메시지로 갈아끼운다(id로 찾는다).
+      if (messageType == 'TASK_UPDATED' && data['message'] != null) {
+        final updated = ChatMessage.fromJson(
+          data['message'] as Map<String, dynamic>,
+        );
+        final updatedRoomId =
+            (data['roomId'] as num?)?.toInt() ?? updated.chatRoomId;
+        if (_selectedRoom != null && updatedRoomId == _selectedRoom!.id) {
+          _replaceMessageById(updated);
         }
         return;
       }
@@ -1845,6 +1863,89 @@ class ChatProvider with ChangeNotifier {
     }
   }
 
+  // ===================== 팀 호출 업무 · @호출 후보 =====================
+
+  /// 말풍선 하나를 서버 id로 찾아 통째로 갈아끼운다. 없으면 건드리지 않는다.
+  bool _replaceMessageById(ChatMessage updated) {
+    final index = _messages.indexWhere((m) => m.id > 0 && m.id == updated.id);
+    if (index == -1) return false;
+    _messages[index] = updated;
+    notifyListeners();
+    return true;
+  }
+
+  final Map<int, MentionTargets> _mentionTargets = {};
+
+  /// 이 방의 @호출 후보(팀·어르신). 아직 못 받았으면 빈 값.
+  MentionTargets mentionTargetsFor(int roomId) =>
+      _mentionTargets[roomId] ?? MentionTargets.empty;
+
+  /// 방에 들어올 때 한 번 받아 둔다. 실패해도 직원 호출은 그대로 된다.
+  Future<void> loadMentionTargets(int roomId) async {
+    try {
+      final response = await _taskApi.getChatMentionTargets(roomId);
+      _mentionTargets[roomId] = MentionTargets.fromJson(response);
+      notifyListeners();
+    } catch (e) {
+      print('[ChatProvider] @호출 후보 불러오기 실패: $e');
+    }
+  }
+
+  /// 업무 조작 하나 — 서버가 돌려준 메시지로 바로 갈아끼운다(TASK_UPDATED가 또 와도 같은 값).
+  Future<bool> _runTaskAction(
+    ChatMessage message,
+    String action, {
+    String? userId,
+    String? userName,
+  }) async {
+    if (message.id <= 0 || message.task == null) return false;
+    try {
+      final response = await _taskApi.chatTaskAction(
+        messageId: message.id,
+        action: action,
+        userId: userId,
+        userName: userName,
+      );
+      final raw = response['message'] is Map<String, dynamic>
+          ? response['message'] as Map<String, dynamic>
+          : response;
+      if (raw['id'] != null) {
+        _replaceMessageById(ChatMessage.fromJson(raw));
+      }
+      return true;
+    } catch (e) {
+      print('[ChatProvider] 업무 $action 실패: $e');
+      setError('업무를 바꾸지 못했습니다. 잠시 뒤 다시 해 주세요.');
+      return false;
+    }
+  }
+
+  Future<bool> takeTask(ChatMessage message) => _runTaskAction(message, 'take');
+
+  Future<bool> assignTask(
+    ChatMessage message, {
+    required String userId,
+    required String userName,
+  }) => _runTaskAction(message, 'assign', userId: userId, userName: userName);
+
+  Future<bool> completeTask(ChatMessage message) =>
+      _runTaskAction(message, 'complete');
+
+  Future<bool> reopenTask(ChatMessage message) =>
+      _runTaskAction(message, 'reopen');
+
+  /// 시험용 — 방과 메시지를 직접 심는다
+  @visibleForTesting
+  void debugSeed({ChatRoom? room, List<ChatMessage>? messages}) {
+    if (room != null) _selectedRoom = room;
+    if (messages != null) _messages = [...messages];
+  }
+
+  /// 시험용 — 소켓으로 온 본문을 그대로 먹인다
+  @visibleForTesting
+  void debugHandleIncoming(String body, {String? currentUserId}) =>
+      _handleIncomingMessage(body, currentUserId: currentUserId);
+
   // ===================== 공지 =====================
 
   void _applyRoomFromResponse(Map<String, dynamic> response, int roomId) {
@@ -2061,6 +2162,7 @@ class ChatProvider with ChangeNotifier {
     _cancelAllAckTimers();
     _roomListRefreshDebounce?.cancel();
     _roomListWatchers = 0;
+    _mentionTargets.clear();
     _chatRooms = [];
     _selectedRoom = null;
     _messages = [];

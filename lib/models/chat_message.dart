@@ -1,4 +1,5 @@
 import '../utils/chat_media.dart';
+import 'chat_task.dart';
 
 enum MessageType { text, image, file, system }
 
@@ -101,6 +102,9 @@ class ChatMessage {
   /// 구버전 서버는 안 내려주므로 없으면 replyToType으로 대신 판단한다.
   final String? replyToMediaType;
 
+  /// 팀 호출로 생긴 업무(없으면 null) — 말풍선 아래 띠로 보인다. TASK_UPDATED가 오면 통째로 갈린다.
+  final ChatTask? task;
+
   ChatMessage({
     required this.id,
     required this.chatRoomId,
@@ -128,6 +132,7 @@ class ChatMessage {
     this.replyToContent,
     this.replyToType,
     this.replyToMediaType,
+    this.task,
   });
 
   /// 서버에 아직 없는 메시지인가 — 전송 중이거나 실패한 낙관적 말풍선.
@@ -168,6 +173,9 @@ class ChatMessage {
       replyToContent: json['replyToContent']?.toString(),
       replyToType: json['replyToType']?.toString(),
       replyToMediaType: json['replyToMediaType']?.toString(),
+      task: json['task'] is Map<String, dynamic>
+          ? ChatTask.fromJson(json['task'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -196,6 +204,7 @@ class ChatMessage {
       'replyToContent': replyToContent,
       'replyToType': replyToType,
       'replyToMediaType': replyToMediaType,
+      'task': task?.toJson(),
     };
   }
 
@@ -309,6 +318,7 @@ class ChatMessage {
     String? replyToContent,
     String? replyToType,
     String? replyToMediaType,
+    ChatTask? task,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -337,6 +347,7 @@ class ChatMessage {
       replyToContent: replyToContent ?? this.replyToContent,
       replyToType: replyToType ?? this.replyToType,
       replyToMediaType: replyToMediaType ?? this.replyToMediaType,
+      task: task ?? this.task,
     );
   }
 }
