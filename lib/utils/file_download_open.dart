@@ -16,8 +16,9 @@ import '../widgets/common/app_snackbar.dart';
 Future<void> downloadAndOpenFile(
   BuildContext context,
   String? url,
-  String fileName,
-) async {
+  String fileName, {
+  Map<String, String>? headers,
+}) async {
   if (url == null || url.isEmpty) {
     AppSnackBar.showError(context, message: '파일 URL이 없습니다');
     return;
@@ -57,6 +58,7 @@ Future<void> downloadAndOpenFile(
     await dio.Dio().download(
       url,
       filePath,
+      options: headers == null ? null : dio.Options(headers: headers),
       onReceiveProgress: (received, total) {
         if (total != -1) {
           debugPrint('[Download] ${(received / total * 100).toStringAsFixed(0)}%');

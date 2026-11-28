@@ -23,9 +23,11 @@ splitNoticeAttachments(List<NoticeAttachment> all) {
 int noticeAttachmentRoom(int current) =>
     (kNoticeAttachmentMax - current).clamp(0, kNoticeAttachmentMax);
 
-/// 파일 주소 — 절대 주소는 그대로, 서버 안 경로("/…")면 서버 주소를 앞에 붙인다.
-String resolveNoticeFileUrl(String url, {required String baseUrl}) {
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  final origin = Uri.parse(baseUrl).origin;
-  return url.startsWith('/') ? '$origin$url' : '$origin/$url';
+/// 공지 첨부를 내려받는 주소 — 서버가 파일 접근을 검사하는 `/v1/files/download`를 거친다
+/// (올린 직후 1시간은 올린 사람만, 공지에 연결되면 같은 기관 누구나). 요청에는 로그인 토큰이 필요하다.
+String noticeFileDownloadUrl(NoticeAttachment a, {required String baseUrl}) {
+  final query = Uri(
+    queryParameters: {'path': a.fileUrl, 'fileName': a.fileName},
+  ).query;
+  return '$baseUrl/v1/files/download?$query';
 }

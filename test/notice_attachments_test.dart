@@ -5,6 +5,7 @@ import 'package:frontend_app/utils/notice_attachments.dart';
 import 'package:frontend_app/widgets/notice/notice_attachment_tray.dart';
 import 'package:frontend_app/widgets/notice/notice_image.dart';
 import 'package:frontend_app/widgets/notice/notice_image_grid.dart';
+import 'package:frontend_app/widgets/notice/notice_image_viewer.dart';
 
 Map<String, dynamic> _a(
   int id,
@@ -106,16 +107,20 @@ void main() {
       expect(noticeAttachmentRoom(12), 0);
     });
 
-    test('서버 안 경로는 서버 주소를 붙인다', () {
-      const base = 'https://silverithm.site/api';
-      expect(
-        resolveNoticeFileUrl('https://cdn.x/a.jpg', baseUrl: base),
-        'https://cdn.x/a.jpg',
+    test('내려받기 주소는 files/download에 path·fileName을 싣는다', () {
+      final a = _att({
+        'id': 1,
+        'fileUrl': 'https://s3.x/notices/a b.png',
+        'fileName': '현장 사진.png',
+      });
+      final url = noticeFileDownloadUrl(
+        a,
+        baseUrl: 'https://silverithm.site/api',
       );
-      expect(
-        resolveNoticeFileUrl('/api/v1/files/a.jpg', baseUrl: base),
-        'https://silverithm.site/api/v1/files/a.jpg',
-      );
+      final uri = Uri.parse(url);
+      expect(uri.path, '/api/v1/files/download');
+      expect(uri.queryParameters['path'], 'https://s3.x/notices/a b.png');
+      expect(uri.queryParameters['fileName'], '현장 사진.png');
     });
   });
 
@@ -198,6 +203,29 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('notice-image-2')));
       expect(tapped, [2]);
+    });
+  });
+
+  group('사진 보기', () {
+    testWidgets('몇 번째인지 보이고 옆으로 넘기면 숫자가 바뀐다', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NoticeImageViewer(
+            images: [
+              for (var i = 0; i < 3; i++) _att(_a(i, 'p$i.jpg', kind: 'IMAGE')),
+            ],
+            urlOf: (a) => a.fileUrl,
+            initialIndex: 1,
+          ),
+        ),
+      );
+      expect(find.text('2 / 3'), findsOneWidget);
+      await tester.drag(
+        find.byKey(const ValueKey('notice-image-pages')),
+        const Offset(-600, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('3 / 3'), findsOneWidget);
     });
   });
 }

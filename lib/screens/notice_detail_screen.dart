@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../services/storage_service.dart';
 import '../utils/constants.dart';
+import '../utils/file_download_open.dart';
 import '../utils/html_utils.dart';
 import '../utils/notice_attachments.dart';
 import '../widgets/plaza_html_body.dart';
@@ -12,9 +13,9 @@ import '../models/notice.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../widgets/chat/chat_image_viewer.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/notice/notice_image_grid.dart';
+import '../widgets/notice/notice_image_viewer.dart';
 import '../widgets/common/app_dialog.dart';
 import '../widgets/common/app_skeleton.dart';
 import '../widgets/common/app_snackbar.dart';
@@ -551,6 +552,7 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
               child: NoticeImageGrid(
                 images: images,
                 urlOf: _fileUrl,
+                headers: _authHeaders(),
                 onTap: (i) => _openImages(images, i),
               ),
             ),
@@ -564,22 +566,23 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
     );
   }
 
+  /// 첨부 내려받기 주소 — 서버가 접근을 검사하는 경로라 토큰이 있어야 받는다
   String _fileUrl(NoticeAttachment a) =>
-      resolveNoticeFileUrl(a.fileUrl, baseUrl: Constants.baseUrl);
+      noticeFileDownloadUrl(a, baseUrl: Constants.baseUrl);
 
-  /// 채팅 사진 보기 화면을 그대로 쓴다 — 확대·좌우로 넘기기. 저장은 바깥 브라우저로 연다.
+  Map<String, String>? _authHeaders() {
+    final token = StorageService().getToken();
+    return token == null ? null : {'Authorization': 'Bearer $token'};
+  }
+
+  /// 사진을 크게 본다 — 확대·좌우로 넘기기
   void _openImages(List<NoticeAttachment> images, int index) {
-    ChatImageViewer.openGallery(
+    NoticeImageViewer.open(
       context,
-      items: [
-        for (final a in images)
-          ChatImageItem(imageUrl: _fileUrl(a), fileName: a.fileName),
-      ],
+      images: images,
+      urlOf: _fileUrl,
+      headers: _authHeaders(),
       initialIndex: index,
-      onDownload: (item) => launchUrl(
-        Uri.parse(item.imageUrl),
-        mode: LaunchMode.externalApplication,
-      ),
     );
   }
 
@@ -612,28 +615,18 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
     );
   }
 
+  /// 파일을 내려받아 기기 앱으로 연다(기존 채팅·결재와 같은 방식, 토큰 포함)
   Future<void> _downloadFile(NoticeAttachment attachment) async {
     if (attachment.fileUrl.isEmpty) {
-      if (mounted) {
-        AppSnackBar.showError(context, message: '파일 URL이 없습니다');
-      }
+      AppSnackBar.showError(context, message: '파일 URL이 없습니다');
       return;
     }
-
-    try {
-      final uri = Uri.parse(_fileUrl(attachment));
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        if (mounted) {
-          AppSnackBar.showError(context, message: '파일을 열 수 없습니다');
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        AppSnackBar.showError(context, message: '파일 다운로드 오류: $e');
-      }
-    }
+    await downloadAndOpenFile(
+      context,
+      _fileUrl(attachment),
+      attachment.fileName,
+      headers: _authHeaders(),
+    );
   }
 
   IconData _getFileIcon(String fileName) {

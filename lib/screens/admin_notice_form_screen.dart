@@ -5,6 +5,8 @@ import '../providers/auth_provider.dart';
 import '../providers/notice_provider.dart';
 import '../models/notice.dart';
 import '../services/api_service.dart';
+import '../services/storage_service.dart';
+import '../utils/constants.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -157,6 +159,9 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
               child: NoticeAttachmentTray(
                 attachments: _attachments,
                 uploadingCount: _uploadingCount,
+                urlOf: (a) =>
+                    noticeFileDownloadUrl(a, baseUrl: Constants.baseUrl),
+                headers: _authHeaders(),
                 onAddPhotos: _addPhotos,
                 onRemove: (a) => setState(() {
                   _attachments.remove(a);
@@ -355,6 +360,11 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
       case NoticeStatus.archived:
         return '보관';
     }
+  }
+
+  Map<String, String>? _authHeaders() {
+    final token = StorageService().getToken();
+    return token == null ? null : {'Authorization': 'Bearer $token'};
   }
 
   Future<List<XFile>> _defaultPick(int limit) {

@@ -11,6 +11,7 @@ class NoticeImageGrid extends StatelessWidget {
     required this.images,
     required this.onTap,
     this.urlOf,
+    this.headers,
   });
 
   final List<NoticeAttachment> images;
@@ -18,6 +19,9 @@ class NoticeImageGrid extends StatelessWidget {
 
   /// 주소를 바꿔 쓸 때(서버 안 경로 → 전체 주소)
   final String Function(NoticeAttachment)? urlOf;
+
+  /// 내려받기 경로에 싣는 로그인 머리말
+  final Map<String, String>? headers;
 
   static const int columns = 3;
 
@@ -44,7 +48,11 @@ class NoticeImageGrid extends StatelessWidget {
             onTap: () => onTap(i),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppBorderRadius.lg),
-              child: NoticeImage(url: urlOf == null ? a.fileUrl : urlOf!(a)),
+              child: NoticeImage(
+                url: urlOf == null ? a.fileUrl : urlOf!(a),
+                headers: headers,
+                cacheKey: a.fileUrl,
+              ),
             ),
           ),
         );

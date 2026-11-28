@@ -17,7 +17,13 @@ class NoticeAttachmentTray extends StatelessWidget {
     required this.uploadingCount,
     required this.onAddPhotos,
     required this.onRemove,
+    this.urlOf,
+    this.headers,
   });
+
+  /// 썸네일 주소(없으면 fileUrl 그대로)와 로그인 머리말 — 로그인이 필요한 내려받기 경로용
+  final String Function(NoticeAttachment)? urlOf;
+  final Map<String, String>? headers;
 
   final List<NoticeAttachment> attachments;
 
@@ -59,7 +65,12 @@ class NoticeAttachmentTray extends StatelessWidget {
             runSpacing: AppSpacing.space2,
             children: [
               for (final a in split.images)
-                _Thumb(attachment: a, onRemove: () => onRemove(a)),
+                _Thumb(
+                  attachment: a,
+                  url: urlOf == null ? a.fileUrl : urlOf!(a),
+                  headers: headers,
+                  onRemove: () => onRemove(a),
+                ),
               for (var i = 0; i < uploadingCount; i++) const _UploadingThumb(),
             ],
           ),
@@ -92,9 +103,16 @@ class NoticeAttachmentTray extends StatelessWidget {
 const double _thumbSize = 88;
 
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.attachment, required this.onRemove});
+  const _Thumb({
+    required this.attachment,
+    required this.url,
+    required this.headers,
+    required this.onRemove,
+  });
 
   final NoticeAttachment attachment;
+  final String url;
+  final Map<String, String>? headers;
   final VoidCallback onRemove;
 
   @override
@@ -113,7 +131,11 @@ class _Thumb extends StatelessWidget {
               child: SizedBox(
                 width: _thumbSize,
                 height: _thumbSize,
-                child: NoticeImage(url: attachment.fileUrl),
+                child: NoticeImage(
+                  url: url,
+                  headers: headers,
+                  cacheKey: attachment.fileUrl,
+                ),
               ),
             ),
           ),
