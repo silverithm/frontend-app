@@ -244,6 +244,7 @@ class NoticeProvider with ChangeNotifier {
     String priority = 'NORMAL',
     String status = 'DRAFT',
     bool isPinned = false,
+    List<NoticeAttachment>? attachments,
   }) async {
     try {
       setLoading(true);
@@ -256,6 +257,7 @@ class NoticeProvider with ChangeNotifier {
         priority: priority,
         status: status,
         isPinned: isPinned,
+        attachments: attachments?.map((a) => a.toRequestJson()).toList(),
       );
 
       print('[NoticeProvider] 공지사항 등록 응답: $response');
@@ -282,6 +284,7 @@ class NoticeProvider with ChangeNotifier {
     String priority = 'NORMAL',
     String status = 'DRAFT',
     bool isPinned = false,
+    List<NoticeAttachment>? attachments,
   }) async {
     try {
       setLoading(true);
@@ -294,6 +297,7 @@ class NoticeProvider with ChangeNotifier {
         priority: priority,
         status: status,
         isPinned: isPinned,
+        attachments: attachments?.map((a) => a.toRequestJson()).toList(),
       );
 
       print('[NoticeProvider] 공지사항 수정 응답: $response');

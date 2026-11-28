@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notice_provider.dart';
 import '../models/notice.dart';
+import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/common/app_choice_tile.dart';
 import '../utils/html_utils.dart';
+import '../utils/notice_attachments.dart';
+import '../widgets/notice/notice_attachment_tray.dart';
 import '../widgets/common/app_snackbar.dart';
 import '../widgets/seed/seed_button.dart';
 import '../widgets/seed/seed_text_field.dart';
@@ -16,9 +20,15 @@ import '../widgets/seed/seed_text_field.dart';
 class AdminNoticeFormScreen extends StatefulWidget {
   final Notice? notice; // null이면 새로 생성, 값이 있으면 수정
 
+  /// 시험용 — 사진 고르기·올리기를 갈아 끼운다(비우면 image_picker와 서버).
+  final Future<List<XFile>> Function(int limit)? pickPhotos;
+  final Future<Map<String, dynamic>> Function(XFile photo)? uploadPhoto;
+
   const AdminNoticeFormScreen({
     super.key,
     this.notice,
+    this.pickPhotos,
+    this.uploadPhoto,
   });
 
   @override
@@ -37,6 +47,11 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
 
   /// 열었을 때 본문이 HTML이었는가. 저장할 때 들어온 모양 그대로 돌려놓기 위해 기억한다.
   bool _contentWasHtml = false;
+
+  /// 붙은 첨부(올린 사진 + 수정이면 원래 붙어 있던 것). 건드렸을 때만 저장에 실어 보낸다.
+  List<NoticeAttachment> _attachments = [];
+  int _uploadingCount = 0;
+  bool _attachmentsTouched = false;
 
   bool get isEditing => widget.notice != null;
 
@@ -57,6 +72,7 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
       _selectedPriority = widget.notice!.priority;
       _selectedStatus = widget.notice!.status;
       _isPinned = widget.notice!.isPinned;
+      _attachments = [...widget.notice!.attachments];
     }
   }
 
@@ -132,6 +148,20 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
                     },
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.cardGap),
+
+            // 사진 첨부 — 올리는 순간 서버에 저장하고, 공지를 저장할 때 목록을 함께 보낸다
+            AppCard(
+              child: NoticeAttachmentTray(
+                attachments: _attachments,
+                uploadingCount: _uploadingCount,
+                onAddPhotos: _addPhotos,
+                onRemove: (a) => setState(() {
+                  _attachments.remove(a);
+                  _attachmentsTouched = true;
+                }),
               ),
             ),
             const SizedBox(height: AppSpacing.cardGap),
@@ -327,8 +357,68 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
     }
   }
 
+  Future<List<XFile>> _defaultPick(int limit) {
+    return ImagePicker().pickMultiImage(
+      // 공지 사진은 화면에서 보는 용도 — 폰 원본 그대로는 20MB를 넘길 수 있다
+      imageQuality: 85,
+      maxWidth: 2400,
+      limit: limit < 2 ? null : limit,
+    );
+  }
+
+  Future<Map<String, dynamic>> _defaultUpload(XFile photo) {
+    return ApiService().uploadNoticeAttachment(filePath: photo.path);
+  }
+
+  /// 사진 추가 — 고른 사진을 하나씩 올려 첨부에 담는다. 실패한 장만 알려 준다.
+  Future<void> _addPhotos() async {
+    final room = noticeAttachmentRoom(_attachments.length + _uploadingCount);
+    if (room == 0) return;
+    final picked = await (widget.pickPhotos ?? _defaultPick)(room);
+    if (picked.isEmpty || !mounted) return;
+
+    final chosen = picked.take(room).toList();
+    final skippedForLimit = picked.length - chosen.length;
+    setState(() => _uploadingCount += chosen.length);
+
+    var failed = 0;
+    var tooBig = 0;
+    for (final photo in chosen) {
+      try {
+        if (await photo.length() > kNoticeAttachmentMaxBytes) {
+          tooBig++;
+          continue;
+        }
+        final json = await (widget.uploadPhoto ?? _defaultUpload)(photo);
+        if (!mounted) return;
+        setState(() {
+          _attachments.add(NoticeAttachment.fromJson(json));
+          _attachmentsTouched = true;
+        });
+      } catch (e) {
+        failed++;
+      } finally {
+        if (mounted) setState(() => _uploadingCount--);
+      }
+    }
+    if (!mounted) return;
+    final notes = <String>[
+      if (tooBig > 0) '사진 $tooBig장이 20MB를 넘어 올리지 못했어요.',
+      if (failed > 0) '사진 $failed장을 올리지 못했어요. 다시 시도해 주세요.',
+      if (skippedForLimit > 0)
+        '한 공지에 $kNoticeAttachmentMax개까지라 $skippedForLimit장은 빠졌어요.',
+    ];
+    if (notes.isNotEmpty) {
+      AppSnackBar.showError(context, message: notes.join(' '));
+    }
+  }
+
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    if (_uploadingCount > 0) {
+      AppSnackBar.showError(context, message: '사진을 올리는 중이에요. 잠시 뒤에 저장해 주세요.');
       return;
     }
 
@@ -357,6 +447,7 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
           priority: _selectedPriority.name.toUpperCase(),
           status: _selectedStatus.name.toUpperCase(),
           isPinned: _isPinned,
+          attachments: _attachmentsTouched ? _attachments : null,
         );
       } else {
         success = await noticeProvider.createNotice(
@@ -366,6 +457,7 @@ class _AdminNoticeFormScreenState extends State<AdminNoticeFormScreen> {
           priority: _selectedPriority.name.toUpperCase(),
           status: _selectedStatus.name.toUpperCase(),
           isPinned: _isPinned,
+          attachments: _attachmentsTouched ? _attachments : null,
         );
       }
 

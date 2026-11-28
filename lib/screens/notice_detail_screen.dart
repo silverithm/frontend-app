@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../utils/constants.dart';
 import '../utils/html_utils.dart';
+import '../utils/notice_attachments.dart';
 import '../widgets/plaza_html_body.dart';
 import '../providers/notice_provider.dart';
 import '../providers/auth_provider.dart';
@@ -10,7 +12,9 @@ import '../models/notice.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../widgets/chat/chat_image_viewer.dart';
 import '../widgets/common/app_card.dart';
+import '../widgets/notice/notice_image_grid.dart';
 import '../widgets/common/app_dialog.dart';
 import '../widgets/common/app_skeleton.dart';
 import '../widgets/common/app_snackbar.dart';
@@ -525,15 +529,56 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
   }
 
   Widget _buildAttachmentsSection(List<NoticeAttachment> attachments) {
-    // B안: 흰 카드 하나에 제목 + 파일 줄(SeedListCell). 줄마다 테두리 상자를 두르지 않는다
+    // B안: 흰 카드 하나. 사진은 격자(누르면 크게), 그 밖 파일은 줄(SeedListCell)로 아래에.
+    // 줄마다 테두리 상자를 두르지 않는다
+    final split = splitNoticeAttachments(attachments);
+    final images = split.images;
+    final files = split.files;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.space2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _cardTitle('첨부파일 ${attachments.length}'),
-          ...attachments.map((attachment) => _buildAttachmentItem(attachment)),
+          if (images.isNotEmpty) ...[
+            _cardTitle('사진 ${images.length}'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space2,
+                0,
+                AppSpacing.space2,
+                AppSpacing.space2,
+              ),
+              child: NoticeImageGrid(
+                images: images,
+                urlOf: _fileUrl,
+                onTap: (i) => _openImages(images, i),
+              ),
+            ),
+          ],
+          if (files.isNotEmpty) ...[
+            _cardTitle('첨부파일 ${files.length}'),
+            ...files.map((attachment) => _buildAttachmentItem(attachment)),
+          ],
         ],
+      ),
+    );
+  }
+
+  String _fileUrl(NoticeAttachment a) =>
+      resolveNoticeFileUrl(a.fileUrl, baseUrl: Constants.baseUrl);
+
+  /// 채팅 사진 보기 화면을 그대로 쓴다 — 확대·좌우로 넘기기. 저장은 바깥 브라우저로 연다.
+  void _openImages(List<NoticeAttachment> images, int index) {
+    ChatImageViewer.openGallery(
+      context,
+      items: [
+        for (final a in images)
+          ChatImageItem(imageUrl: _fileUrl(a), fileName: a.fileName),
+      ],
+      initialIndex: index,
+      onDownload: (item) => launchUrl(
+        Uri.parse(item.imageUrl),
+        mode: LaunchMode.externalApplication,
       ),
     );
   }
@@ -576,7 +621,7 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
     }
 
     try {
-      final uri = Uri.parse(attachment.fileUrl);
+      final uri = Uri.parse(_fileUrl(attachment));
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {

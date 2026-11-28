@@ -12,6 +12,10 @@ class NoticeAttachment {
   final String? fileType;
   final DateTime createdAt;
 
+  /// 서버가 정한 종류 — 'IMAGE' | 'FILE'. 예전 응답에는 없다(그땐 확장자로 가른다).
+  final String? kind;
+  final String? mimeType;
+
   NoticeAttachment({
     required this.id,
     required this.noticeId,
@@ -20,6 +24,8 @@ class NoticeAttachment {
     required this.fileSize,
     this.fileType,
     required this.createdAt,
+    this.kind,
+    this.mimeType,
   });
 
   factory NoticeAttachment.fromJson(Map<String, dynamic> json) {
@@ -28,12 +34,27 @@ class NoticeAttachment {
       noticeId: json['noticeId'] as int? ?? 0,
       fileName: json['fileName']?.toString() ?? json['name']?.toString() ?? '',
       fileUrl: json['fileUrl']?.toString() ?? json['url']?.toString() ?? '',
-      fileSize: json['fileSize'] as int? ?? json['size'] as int? ?? 0,
+      fileSize: (json['fileSize'] as num?)?.toInt() ??
+          (json['size'] as num?)?.toInt() ??
+          0,
       fileType: json['fileType']?.toString() ?? json['type']?.toString(),
       createdAt:
           DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
+      kind: json['kind']?.toString(),
+      mimeType: json['mimeType']?.toString(),
     );
+  }
+
+  /// 공지 저장 요청에 싣는 모양(CONTRACT F6) — 올린 파일 정보만, 서버 id는 보내지 않는다.
+  Map<String, dynamic> toRequestJson() {
+    return {
+      'fileUrl': fileUrl,
+      'fileName': fileName,
+      'fileSize': fileSize,
+      'mimeType': mimeType,
+      'kind': isImage ? 'IMAGE' : 'FILE',
+    };
   }
 
   Map<String, dynamic> toJson() {
@@ -45,10 +66,17 @@ class NoticeAttachment {
       'fileSize': fileSize,
       'fileType': fileType,
       'createdAt': createdAt.toIso8601String(),
+      'kind': kind,
+      'mimeType': mimeType,
     };
   }
 
   bool get isImage {
+    final k = kind?.toUpperCase();
+    if (k == 'IMAGE') return true;
+    if (k == 'FILE') return false;
+    final mime = mimeType?.toLowerCase();
+    if (mime != null && mime.startsWith('image/')) return true;
     final ext = fileName.toLowerCase();
     return ext.endsWith('.jpg') ||
         ext.endsWith('.jpeg') ||

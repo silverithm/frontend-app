@@ -2024,6 +2024,7 @@ class ApiService {
     String priority = 'NORMAL',
     String status = 'DRAFT',
     bool isPinned = false,
+    List<Map<String, dynamic>>? attachments,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse(
@@ -2036,6 +2037,8 @@ class ApiService {
         'priority': priority,
         'status': status,
         'isPinned': isPinned,
+        // 비우면(null) 서버는 첨부를 건드리지 않는다. 주면 통째로 바꾼다.
+        if (attachments != null) 'attachments': attachments,
       };
 
       print('[API] 공지사항 등록: $uri');
@@ -2056,6 +2059,7 @@ class ApiService {
     String priority = 'NORMAL',
     String status = 'DRAFT',
     bool isPinned = false,
+    List<Map<String, dynamic>>? attachments,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/notices/$noticeId');
@@ -2066,6 +2070,7 @@ class ApiService {
         'priority': priority,
         'status': status,
         'isPinned': isPinned,
+        if (attachments != null) 'attachments': attachments,
       };
 
       print('[API] 공지사항 수정: $uri');
@@ -2076,6 +2081,45 @@ class ApiService {
 
       return await http.put(uri, headers: headers, body: json.encode(body));
     });
+  }
+
+  /// 공지 첨부 파일 한 개 올리기 — `{fileUrl, fileName, fileSize, mimeType, kind}`를 돌려준다.
+  /// 공지를 저장할 때 이 값을 attachments에 실어 보낸다.
+  Future<Map<String, dynamic>> uploadNoticeAttachment({
+    required String filePath,
+  }) async {
+    final token = StorageService().getToken();
+    final fileName = filePath.split('/').last;
+
+    final formData = dio.FormData.fromMap({
+      'file': await dio.MultipartFile.fromFile(filePath, filename: fileName),
+    });
+
+    final dioClient = dio.Dio();
+    dioClient.options.connectTimeout = const Duration(seconds: 30);
+    dioClient.options.sendTimeout = const Duration(seconds: 120);
+    dioClient.options.receiveTimeout = const Duration(seconds: 60);
+
+    try {
+      final response = await dioClient.post(
+        '$_baseUrl/v1/notices/attachments',
+        data: formData,
+        options: dio.Options(
+          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+        ),
+      );
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          response.data is Map) {
+        return Map<String, dynamic>.from(response.data);
+      }
+      throw ApiException('사진을 올리지 못했습니다', response.statusCode ?? 500);
+    } on dio.DioException catch (e) {
+      final data = e.response?.data;
+      final message = data is Map && data['error'] != null
+          ? data['error'].toString()
+          : '사진을 올리지 못했습니다';
+      throw ApiException(message, e.response?.statusCode ?? 500);
+    }
   }
 
   // 공지사항 삭제
