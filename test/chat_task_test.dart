@@ -204,29 +204,20 @@ void main() {
     List<ChatTaskAction> acts(ChatTask task, ChatTaskViewer v) =>
         chatTaskStripSpec(task, viewer: v).actions;
 
-    test('OPEN — 아무나 맡기·전달, 빼기는 요청자·관리자만', () {
-      expect(acts(t('OPEN'), who('99')), [
-        ChatTaskAction.take,
-        ChatTaskAction.assign,
-      ]);
-      expect(acts(t('OPEN'), who('20')), contains(ChatTaskAction.dismiss));
-      expect(
-        acts(t('OPEN'), who('99', admin: true)),
-        contains(ChatTaskAction.dismiss),
-      );
+    test('OPEN 띠 — 누구에게나 맡기·전달 두 단추만 (완료는 맡은 뒤, 빼기는 길게 누르기 메뉴)', () {
+      for (final v in [who('99'), who('20'), who('99', admin: true), who('99', teams: ['요양팀'])]) {
+        expect(acts(t('OPEN'), v), [ChatTaskAction.take, ChatTaskAction.assign]);
+      }
     });
 
-    test('OPEN 완료는 요청자·관리자·그 팀 사람만', () {
-      expect(acts(t('OPEN'), who('99')), isNot(contains(ChatTaskAction.complete)));
-      expect(
-        acts(t('OPEN'), who('99', teams: ['요양팀'])),
-        contains(ChatTaskAction.complete),
-      );
-      expect(
-        acts(t('OPEN'), who('99', teams: ['사무팀'])),
-        isNot(contains(ChatTaskAction.complete)),
-      );
-      expect(acts(t('OPEN'), who('20')), contains(ChatTaskAction.complete));
+    test('업무에서 빼기 — 아무도 안 맡은 업무, 요청자·관리자만', () {
+      expect(canDismissChatTask(t('OPEN'), who('20')), isTrue);
+      expect(canDismissChatTask(t('OPEN'), who('99', admin: true)), isTrue);
+      expect(canDismissChatTask(t('OPEN'), who('99')), isFalse);
+      expect(canDismissChatTask(t('OPEN'), who('99', teams: ['요양팀'])), isFalse);
+      expect(canDismissChatTask(t('ASSIGNED', assigneeId: '12'), who('20')), isFalse);
+      expect(canDismissChatTask(t('DONE', assigneeId: '12', doneId: '13'), who('20')), isFalse);
+      expect(canDismissChatTask(null, who('20')), isFalse);
     });
 
     test('ASSIGNED — 담당자·요청자·관리자만 완료·전달', () {
@@ -266,21 +257,22 @@ void main() {
       expect(find.byKey(const ValueKey('chat-task-strip')), findsNothing);
     });
 
-    testWidgets('업무 아님 단추가 dismiss를 올린다', (tester) async {
-      final tapped = <ChatTaskAction>[];
+    testWidgets('OPEN 띠에는 업무 아님·완료가 없다 (요청자가 봐도)', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: ChatTaskStrip(
               task: t('OPEN'),
               viewer: who('20'),
-              onAction: tapped.add,
+              onAction: (_) {},
             ),
           ),
         ),
       );
-      await tester.tap(find.text('업무 아님'));
-      expect(tapped, [ChatTaskAction.dismiss]);
+      expect(find.text('내가 할게요'), findsOneWidget);
+      expect(find.text('전달'), findsOneWidget);
+      expect(find.text('업무 아님'), findsNothing);
+      expect(find.text('완료'), findsNothing);
     });
   });
 

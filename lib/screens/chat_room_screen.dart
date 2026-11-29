@@ -3339,6 +3339,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
             label: '일정 등록',
             onSelected: () => _showAddScheduleFromMessage(message),
           ),
+        // 팀 인사말(@요양팀 수고하셨어요)까지 업무가 됐을 때 — 요청한 사람·관리자만, 아무도 안 맡았을 때
+        if (canDismissChatTask(message.task, _taskViewer(message)))
+          AppSheetAction(
+            icon: Icons.playlist_remove_rounded,
+            label: '업무에서 빼기',
+            onSelected: () => _onTaskAction(message, ChatTaskAction.dismiss),
+          ),
         AppSheetAction(
           icon: Icons.visibility_outlined,
           label: '읽은 사람 보기',

@@ -62,7 +62,6 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
   final isAdmin = v?.isAdmin ?? true;
   final isAssignee = v == null || (task.assigneeId != null && task.assigneeId == v.myId);
   final isCompleter = v == null || (task.completedById != null && task.completedById == v.myId);
-  final inTeam = v == null || task.teams.any(v.myTeams.contains);
   final manager = isRequester || isAdmin;
 
   switch (task.status) {
@@ -70,13 +69,11 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
       final teams = task.teams.isEmpty ? '팀' : task.teams.join('·');
       return ChatTaskStripSpec(
         label: '$teams 업무',
-        actions: [
+        // 띠에는 두 단추만 — 완료는 맡은 뒤에, '업무 아님'은 글 길게 누르기 메뉴에([canDismissChatTask]).
+        // 넷을 다 얹으면 말풍선 안에서 두 줄로 꺾여 띠가 높아졌다
+        actions: const [
           ChatTaskAction.take,
           ChatTaskAction.assign,
-          // 열린 채로 바로 끝내기 — 요청자·관리자·그 팀 사람
-          if (manager || inTeam) ChatTaskAction.complete,
-          // 팀 인사말까지 업무가 된 글을 빼기 — 요청자·관리자만
-          if (manager) ChatTaskAction.dismiss,
         ],
       );
     case ChatTaskStatus.assigned:
@@ -104,4 +101,11 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
     case ChatTaskStatus.dismissed:
       return const ChatTaskStripSpec(label: '', actions: [], hidden: true);
   }
+}
+
+/// 글 길게 누르기 메뉴의 '업무에서 빼기' — 아무도 안 맡은 업무, 요청한 사람·관리자만(서버 B1과 같다)
+bool canDismissChatTask(ChatTask? task, ChatTaskViewer? viewer) {
+  if (task == null || viewer == null) return false;
+  if (task.status != ChatTaskStatus.open) return false;
+  return viewer._isRequester || viewer.isAdmin;
 }
