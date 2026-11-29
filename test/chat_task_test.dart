@@ -60,9 +60,9 @@ class _TaskApi implements ApiService {
   }
 
   @override
-  Future<Map<String, dynamic>> makeChatTask(int messageId) async {
+  Future<Map<String, dynamic>> makeChatTask(int messageId, {String? dueDate}) async {
     if (failWith != null) throw failWith!;
-    calls.add('make:$messageId');
+    calls.add('make:$messageId${dueDate == null ? '' : ':$dueDate'}');
     return response;
   }
 

@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 
+import '../models/chat_room.dart';
 import '../models/work_task.dart';
+import '../providers/chat_provider.dart';
+import '../services/api_service.dart';
+import '../widgets/common/app_snackbar.dart';
+import 'chat_room_screen.dart';
 import '../providers/auth_provider.dart';
 import '../providers/work_task_provider.dart';
 import '../theme/app_colors.dart';
@@ -72,6 +77,41 @@ class _WorkTaskListScreenState extends State<WorkTaskListScreen> {
       task: task,
       meId: session.meId,
       companyId: session.companyId,
+    );
+  }
+
+  /// '채팅에서 보기' — 그 방을 열고 그 글로 데려간다
+  Future<void> _openSourceChat(WorkTask task) async {
+    final roomId = task.sourceChatRoomId;
+    final messageId = task.sourceChatMessageId;
+    if (roomId == null || messageId == null) return;
+    final chat = context.read<ChatProvider>();
+    final navigator = Navigator.of(context);
+    ChatRoom? room;
+    for (final r in chat.chatRooms) {
+      if (r.id == roomId) room = r;
+    }
+    if (room == null) {
+      try {
+        final res = await ApiService().getChatRoomDetail(roomId: roomId);
+        final raw = res['room'] is Map<String, dynamic>
+            ? res['room'] as Map<String, dynamic>
+            : res;
+        room = ChatRoom.fromJson(raw);
+      } catch (_) {
+        if (mounted) {
+          AppSnackBar.showError(context, message: '채팅방을 열지 못했어요');
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    final found = room;
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ChatRoomScreen(room: found, initialMessageId: messageId),
+      ),
     );
   }
 
@@ -242,6 +282,9 @@ class _WorkTaskListScreenState extends State<WorkTaskListScreen> {
                       today: today,
                       horizontalPadding: AppSpacing.space3,
                       isHighlighted: task.id == _highlightedId,
+                      onOpenChat: task.canOpenSourceChat
+                          ? () => _openSourceChat(task)
+                          : null,
                       onTap: () {
                         setState(() => _highlightedId = null);
                         _open(task);

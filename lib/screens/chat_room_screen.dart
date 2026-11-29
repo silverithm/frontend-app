@@ -59,6 +59,9 @@ import '../widgets/chat/chat_photo_group.dart';
 import '../widgets/chat/chat_messages_skeleton.dart';
 import '../widgets/chat/chat_sender_header.dart';
 import '../widgets/chat/chat_task_strip.dart';
+import '../widgets/chat/make_task_sheet.dart';
+import '../widgets/chat/task_due_chips.dart';
+import 'work_task_list_screen.dart';
 import '../widgets/chat/mention_chip.dart';
 import '../widgets/chat/reply_quote_text.dart';
 import '../widgets/common/app_action_sheet.dart';
@@ -69,7 +72,10 @@ enum _ChatRoomMenuAction { info, search, files, leave, delete }
 class ChatRoomScreen extends StatefulWidget {
   final ChatRoom room;
 
-  const ChatRoomScreen({super.key, required this.room});
+  /// 들어가자마자 이 글로 데려간다 — 업무진행도 '채팅에서 보기'
+  final int? initialMessageId;
+
+  const ChatRoomScreen({super.key, required this.room, this.initialMessageId});
 
   @override
   State<ChatRoomScreen> createState() => _ChatRoomScreenState();
@@ -99,6 +105,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   /// 입력창 '업무로 등록' 칩 — 글에 @팀이 있을 때만 보이고, 보내면 꺼진다
   bool _asTask = false;
   bool _showAsTaskChip = false;
+  ChatTaskDuePreset _duePreset = ChatTaskDuePreset.none;
+  DateTime? _customDue;
 
   // dispose 안전을 위해 provider 캐시
   late final ChatProvider _chatProvider;
@@ -116,6 +124,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _loadMessages();
       _markAsRead();
+      final jumpTo = widget.initialMessageId;
+      if (jumpTo != null && mounted) {
+        final ok = await _jumpToMessage(jumpTo);
+        if (!ok && mounted) {
+          AppSnackBar.showInfo(context, message: '그 글이 너무 오래된 대화에 있어 찾지 못했습니다');
+        }
+      }
       // 메시지 발신자 아바타 표시용 참가자 정보 로드
       _chatProvider.loadParticipants(widget.room.id);
       // @팀·@어르신 후보 — 실패해도 직원 호출은 그대로 된다
@@ -410,6 +425,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     }
   }
 
+  void _resetAsTask() {
+    _asTask = false;
+    _duePreset = ChatTaskDuePreset.none;
+    _customDue = null;
+  }
+
   /// 이 방에서 부를 수 있는 팀 이름들(mention-targets)
   List<String> get _roomTeamNames => [
     for (final t in context.read<ChatProvider>().mentionTargetsFor(widget.room.id).teams)
@@ -422,7 +443,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     final teamCalled =
         _editingMessage == null && draftMentionsTeam(_messageController.text, _roomTeamNames);
     if (_asTask && !teamCalled) {
-      setState(() => _asTask = false);
+      setState(_resetAsTask);
     } else if (teamCalled != _showAsTaskChip) {
       setState(() => _showAsTaskChip = teamCalled);
     }
@@ -741,9 +762,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       text: content,
       teamNames: _roomTeamNames,
     );
+    final dueWire = asTask
+        ? chatTaskDueWire(
+            resolveChatTaskDue(_duePreset, DateTime.now(), custom: _customDue),
+          )
+        : null;
     if (_asTask || _showAsTaskChip) {
       setState(() {
-        _asTask = false;
+        _resetAsTask();
         _showAsTaskChip = false;
       });
     }
@@ -755,6 +781,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       senderName: userName,
       replyTo: replyTarget,
       asTask: asTask,
+      taskDueDate: dueWire,
     );
 
     // 스크롤을 맨 아래로
@@ -4530,6 +4557,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
             onBrand: isMyMessage,
             viewer: _taskViewer(message),
             onAction: (action) => _onTaskAction(message, action),
+            onOpenWork: task.workTaskId == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => WorkTaskListScreen(openTaskId: task.workTaskId),
+                    ),
+                  ),
           ),
       ],
     );
@@ -4553,8 +4587,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   }
 
   Future<void> _makeTask(ChatMessage message) async {
+    final choice = await showMakeTaskSheet(context, message: message);
+    if (choice == null || !mounted) return;
     final chat = context.read<ChatProvider>();
-    await chat.makeTask(message);
+    await chat.makeTask(message, dueDate: chatTaskDueWire(choice.dueDate));
     if (!mounted) return;
     if (chat.errorMessage.isNotEmpty) {
       AppSnackBar.showError(context, message: chat.errorMessage);
@@ -5126,7 +5162,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
               borderRadius: BorderRadius.circular(AppBorderRadius.full),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppBorderRadius.full),
-                onTap: () => setState(() => _asTask = !_asTask),
+                onTap: () => setState(() {
+                  if (_asTask) {
+                    _resetAsTask();
+                  } else {
+                    _asTask = true;
+                  }
+                }),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 36),
                   child: Padding(
@@ -5168,6 +5210,34 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
               style: AppTypography.bodySmall.copyWith(
                 color: AppSemanticColors.textTertiary,
               ),
+            ),
+            Text(
+              kAsTaskPrivacy,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppSemanticColors.textTertiary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.space1),
+            Row(
+              children: [
+                Text(
+                  '기한',
+                  style: AppTypography.labelMedium.copyWith(
+                    color: AppSemanticColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.space2),
+                Expanded(
+                  child: TaskDueChips(
+                    preset: _duePreset,
+                    custom: _customDue,
+                    onChanged: (p, c) => setState(() {
+                      _duePreset = p;
+                      _customDue = c;
+                    }),
+                  ),
+                ),
+              ],
             ),
           ],
         ],

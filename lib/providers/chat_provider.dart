@@ -835,6 +835,7 @@ class ChatProvider with ChangeNotifier {
     int? replyToId,
     String? clientMessageId,
     bool asTask = false,
+    String? taskDueDate,
   }) {
     if (_stompClient == null || !_stompClient!.connected) {
       print('[ChatProvider] WebSocket 미연결 - 메시지 전송 불가');
@@ -852,6 +853,7 @@ class ChatProvider with ChangeNotifier {
       // 서버가 그대로 되돌려주는 식별자 — 에코를 내 말풍선에 붙이고, 재전송 중복을 막는다
       if (clientMessageId != null) 'clientMessageId': clientMessageId,
       if (asTask && type == MessageType.text) 'asTask': true,
+      if (asTask && taskDueDate != null) 'taskDueDate': taskDueDate,
     };
 
     _stompClient!.send(
@@ -1434,10 +1436,12 @@ class ChatProvider with ChangeNotifier {
     required String senderName,
     ChatMessage? replyTo,
     bool asTask = false,
+    String? taskDueDate,
   }) async {
     final now = DateTime.now();
     final entry = OutboxEntry(
       asTask: asTask,
+      taskDueDate: asTask ? taskDueDate : null,
       localId: 'local_${now.millisecondsSinceEpoch}_${_pendingLocalIdSeq++}',
       clientMessageId: newClientMessageId(),
       roomId: roomId,
@@ -1485,6 +1489,7 @@ class ChatProvider with ChangeNotifier {
         replyToId: replyTo?.id,
         clientMessageId: entry.clientMessageId,
         asTask: asTask,
+        taskDueDate: taskDueDate,
       );
       _startAckTimer(entry);
       return true;
@@ -1548,6 +1553,7 @@ class ChatProvider with ChangeNotifier {
           replyToId: entry.replyToId,
           clientMessageId: entry.clientMessageId,
           asTask: entry.asTask,
+          taskDueDate: entry.taskDueDate,
         );
       }
 
@@ -1948,10 +1954,10 @@ class ChatProvider with ChangeNotifier {
       _runTaskAction(message, 'dismiss');
 
   /// 보낸 글을 업무로 만든다 — 서버가 돌려준 메시지로 말풍선을 갈아끼운다.
-  Future<bool> makeTask(ChatMessage message) async {
+  Future<bool> makeTask(ChatMessage message, {String? dueDate}) async {
     if (message.id <= 0) return false;
     try {
-      final response = await _taskApi.makeChatTask(message.id);
+      final response = await _taskApi.makeChatTask(message.id, dueDate: dueDate);
       final raw = response['message'] is Map<String, dynamic>
           ? response['message'] as Map<String, dynamic>
           : response;

@@ -3306,6 +3306,7 @@ class ApiService {
     int? replyToId,
     String? clientMessageId,
     bool asTask = false,
+    String? taskDueDate,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/chat/rooms/$roomId/messages');
@@ -3321,6 +3322,7 @@ class ApiService {
         if (clientMessageId != null) 'clientMessageId': clientMessageId,
         // 팀 호출을 업무로 올릴 때만 — 안 보내면 서버는 업무를 만들지 않는다
         if (asTask) 'asTask': true,
+        if (asTask && taskDueDate != null) 'taskDueDate': taskDueDate,
       };
 
       print('[API] 메시지 전송: $uri');
@@ -3364,10 +3366,15 @@ class ApiService {
   }
 
   /// 보낸 글을 업무로 만든다(빼 둔 업무면 되살린다). 갱신된 메시지가 돌아온다.
-  Future<Map<String, dynamic>> makeChatTask(int messageId) async {
+  Future<Map<String, dynamic>> makeChatTask(int messageId, {String? dueDate}) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/chat/messages/$messageId/task');
-      return await http.post(uri, headers: await _getHeaders());
+      return await http.post(
+        uri,
+        headers: await _getHeaders(),
+        // 기한은 고를 때만 — 본문 없이도 된다
+        body: dueDate == null ? null : json.encode({'dueDate': dueDate}),
+      );
     });
   }
 

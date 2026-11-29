@@ -54,6 +54,9 @@ class OutboxEntry {
 
   /// 팀 호출을 업무로 올리며 보낸 글인가(서버 asTask)
   final bool asTask;
+
+  /// 업무로 올릴 때의 기한 'yyyy-MM-dd'
+  final String? taskDueDate;
   final DateTime createdAt;
 
   /// 이 앱 실행 중에 만들어진 것인가. 저장소에서 되살린 것은 false —
@@ -72,6 +75,7 @@ class OutboxEntry {
     this.batchId,
     this.batchSize,
     this.asTask = false,
+    this.taskDueDate,
     required this.createdAt,
     this.inSession = true,
   });
@@ -91,6 +95,7 @@ class OutboxEntry {
         batchId: batchId,
         batchSize: batchSize,
         asTask: asTask,
+        taskDueDate: taskDueDate,
         createdAt: createdAt,
         inSession: true,
       );
@@ -107,6 +112,7 @@ class OutboxEntry {
         if (batchId != null) 'batchId': batchId,
         if (batchSize != null) 'batchSize': batchSize,
         if (asTask) 'asTask': true,
+        if (taskDueDate != null) 'taskDueDate': taskDueDate,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -123,6 +129,7 @@ class OutboxEntry {
         batchId: json['batchId'] as String?,
         batchSize: (json['batchSize'] as num?)?.toInt(),
         asTask: json['asTask'] == true,
+        taskDueDate: json['taskDueDate'] as String?,
         createdAt:
             DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
         inSession: false,

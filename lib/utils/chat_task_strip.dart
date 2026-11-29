@@ -65,7 +65,8 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
   final v = viewer;
   final isRequester = v?._isRequester ?? true;
   final isAdmin = v?.isAdmin ?? true;
-  final isAssignee = v == null || (task.assigneeId != null && task.assigneeId == v.myId);
+  // 업무진행도 담당자는 여럿일 수 있다 — 그중 누구든 담당자다(서버 G)
+  final isAssignee = v == null || task.allAssignees.any((a) => a.id == v.myId);
   final isCompleter = v == null || (task.completedById != null && task.completedById == v.myId);
   final manager = isRequester || isAdmin;
 
@@ -83,9 +84,8 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
       );
     case ChatTaskStatus.assigned:
       final canAct = isAssignee || manager;
-      final mine = v != null && task.assigneeId != null && task.assigneeId == v.myId;
       return ChatTaskStripSpec(
-        label: mine ? '내가 맡음' : '담당 ${task.assigneeName ?? ''}'.trim(),
+        label: chatTaskAssignedLabel(task, v?.myId),
         pill: ChatTaskPill.assigned,
         actions: [
           if (canAct) ChatTaskAction.complete,
@@ -130,3 +130,80 @@ bool canMakeChatTask({
   if (task != null && task.status != ChatTaskStatus.dismissed) return false;
   return viewer._isRequester || viewer.isAdmin;
 }
+
+/// 담당 알약 글 — "담당 김민지", "담당 김민지 외 1", 내가 담당이면 "내가 맡음"(+ " 외 N"),
+/// 진행률이 1~99%면 " · 60%"를 붙인다.
+String chatTaskAssignedLabel(ChatTask task, String? myId) {
+  final people = task.allAssignees;
+  final mine = myId != null && people.any((a) => a.id == myId);
+  final others = people.length - (mine ? 1 : 0);
+  final String who;
+  if (mine) {
+    who = others > 0 ? '내가 맡음 외 $others' : '내가 맡음';
+  } else {
+    final first = (people.isEmpty ? null : people.first.name?.trim()) ?? '';
+    final more = people.length - 1;
+    who = '담당 $first${more > 0 ? ' 외 $more' : ''}'.trim();
+  }
+  final pct = task.progress;
+  return pct >= 1 && pct <= 99 ? '$who · $pct%' : who;
+}
+
+/// 기한 칩 — "~11/30", 지났으면 빨간 "기한 지남". 기한이 없거나 끝난 업무에는 없다.
+({String text, bool overdue})? chatTaskDueChip(ChatTask task, DateTime today) {
+  final due = task.dueDate;
+  if (due == null || task.status == ChatTaskStatus.done) return null;
+  final t = DateTime(today.year, today.month, today.day);
+  if (due.isBefore(t)) return (text: '기한 지남', overdue: true);
+  return (text: '~${due.month}/${due.day}', overdue: false);
+}
+
+/// 입력창·'업무로 만들기' 시트의 기한 칩
+enum ChatTaskDuePreset {
+  none('없음'),
+  today('오늘'),
+  tomorrow('내일'),
+  friday('이번 주 금'),
+  custom('날짜…');
+
+  const ChatTaskDuePreset(this.label);
+  final String label;
+}
+
+/// '이번 주 금'은 월~수에만 — 목요일이면 내일과, 금요일이면 오늘과 같아지고, 주말엔 지난 날이다.
+List<ChatTaskDuePreset> chatTaskDuePresets(DateTime now) => [
+  ChatTaskDuePreset.none,
+  ChatTaskDuePreset.today,
+  ChatTaskDuePreset.tomorrow,
+  if (now.weekday >= DateTime.monday && now.weekday <= DateTime.wednesday)
+    ChatTaskDuePreset.friday,
+  ChatTaskDuePreset.custom,
+];
+
+/// 칩 → 날짜. 없음은 null, 날짜…는 [custom](고른 날).
+DateTime? resolveChatTaskDue(
+  ChatTaskDuePreset preset,
+  DateTime now, {
+  DateTime? custom,
+}) {
+  final d = DateTime(now.year, now.month, now.day);
+  switch (preset) {
+    case ChatTaskDuePreset.none:
+      return null;
+    case ChatTaskDuePreset.today:
+      return d;
+    case ChatTaskDuePreset.tomorrow:
+      return DateTime(d.year, d.month, d.day + 1);
+    case ChatTaskDuePreset.friday:
+      return DateTime(d.year, d.month, d.day + (DateTime.friday - d.weekday));
+    case ChatTaskDuePreset.custom:
+      return custom == null ? null : DateTime(custom.year, custom.month, custom.day);
+  }
+}
+
+/// 서버로 보낼 'yyyy-MM-dd'
+String? chatTaskDueWire(DateTime? due) => due == null
+    ? null
+    : '${due.year.toString().padLeft(4, '0')}-'
+          '${due.month.toString().padLeft(2, '0')}-'
+          '${due.day.toString().padLeft(2, '0')}';

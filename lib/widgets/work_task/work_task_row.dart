@@ -96,6 +96,9 @@ class WorkTaskRow extends StatelessWidget {
   final DateTime today;
   final VoidCallback? onTap;
 
+  /// '채팅에서 보기' — 채팅에서 올린 업무에만 줄 아래에 붙는다. 못 열면(방에 없음) 흐리게 안내만 한다
+  final VoidCallback? onOpenChat;
+
   /// 알림을 눌러 들어온 업무 — 잠깐 연한 틸로 표시한다
   final bool isHighlighted;
 
@@ -109,6 +112,7 @@ class WorkTaskRow extends StatelessWidget {
     required this.task,
     required this.today,
     this.onTap,
+    this.onOpenChat,
     this.isHighlighted = false,
     this.horizontalPadding = 0,
   });
@@ -243,8 +247,60 @@ class WorkTaskRow extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (task.hasSourceChat) _SourceChatLink(task: task, onOpen: onOpenChat),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "채팅에서 보기 · 방 이름" — 열 수 없으면 "이 채팅방에 없어요"로 흐리게
+class _SourceChatLink extends StatelessWidget {
+  const _SourceChatLink({required this.task, required this.onOpen});
+
+  final WorkTask task;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = task.canOpenSourceChat && onOpen != null;
+    final room = task.sourceChatRoomName;
+    final label = enabled
+        ? '채팅에서 보기${room != null ? ' · $room' : ''}'
+        : '이 채팅방에 없어요';
+    final color = enabled
+        ? AppSemanticColors.interactivePrimaryDefault
+        : AppSemanticColors.textTertiary;
+    return Semantics(
+      button: enabled,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: enabled ? onOpen : null,
+        borderRadius: BorderRadius.circular(AppBorderRadius.base),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.chat_bubble_outline_rounded, size: 14, color: color),
+                const SizedBox(width: AppSpacing.space1),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelMedium.copyWith(color: color),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

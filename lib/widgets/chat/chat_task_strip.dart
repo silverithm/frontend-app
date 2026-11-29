@@ -17,6 +17,8 @@ class ChatTaskStrip extends StatelessWidget {
     required this.onAction,
     this.viewer,
     this.onBrand = false,
+    this.onOpenWork,
+    this.today,
   });
 
   final ChatTask task;
@@ -27,6 +29,12 @@ class ChatTaskStrip extends StatelessWidget {
 
   /// 내 말풍선(틸) 위인지 — 글자·바탕 색이 바뀐다
   final bool onBrand;
+
+  /// 알약을 누르면 짝이 된 업무진행도 업무를 연다 — 없으면 알약은 눌리지 않는다
+  final VoidCallback? onOpenWork;
+
+  /// 기한 칩의 '오늘' 기준(시험용) — 기본은 지금
+  final DateTime? today;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +64,27 @@ class ChatTaskStrip extends StatelessWidget {
               spacing: AppSpacing.space2,
               runSpacing: AppSpacing.space1,
               children: [
-                _StatusPill(spec: spec, onBrand: onBrand),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: _StatusPill(
+                        spec: spec,
+                        onBrand: onBrand,
+                        onTap: task.workTaskId != null ? onOpenWork : null,
+                      ),
+                    ),
+                    if (chatTaskDueChip(task, today ?? DateTime.now())
+                        case final due?) ...[
+                      const SizedBox(width: AppSpacing.space1),
+                      _DueChip(
+                        text: due.text,
+                        overdue: due.overdue,
+                        onBrand: onBrand,
+                      ),
+                    ],
+                  ],
+                ),
                 if (spec.actions.isNotEmpty)
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -97,10 +125,11 @@ class ChatTaskStrip extends StatelessWidget {
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.spec, required this.onBrand});
+  const _StatusPill({required this.spec, required this.onBrand, this.onTap});
 
   final ChatTaskStripSpec spec;
   final bool onBrand;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -127,31 +156,42 @@ class _StatusPill extends StatelessWidget {
               _icon(spec.pill),
             ),
           };
+    final radius = BorderRadius.circular(AppBorderRadius.full);
     return Semantics(
       label: '업무 상태: ${spec.label}',
+      hint: onTap != null ? '눌러서 업무진행도 열기' : null,
+      button: onTap != null,
       excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 24),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(AppBorderRadius.full),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: fg),
-            const SizedBox(width: AppSpacing.space1),
-            Flexible(
-              child: Text(
-                spec.label,
-                style: AppTypography.labelMedium.copyWith(
-                  color: fg,
-                  fontWeight: AppTypography.fontWeightSemibold,
+      child: Material(
+        color: bg,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 24),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: fg),
+                const SizedBox(width: AppSpacing.space1),
+                Flexible(
+                  child: Text(
+                    spec.label,
+                    style: AppTypography.labelMedium.copyWith(
+                      color: fg,
+                      fontWeight: AppTypography.fontWeightSemibold,
+                    ),
+                  ),
                 ),
-              ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 2),
+                  Icon(Icons.chevron_right_rounded, size: 14, color: fg),
+                ],
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -162,6 +202,54 @@ class _StatusPill extends StatelessWidget {
     ChatTaskPill.assigned => Icons.person_outline_rounded,
     ChatTaskPill.done => Icons.check_circle_rounded,
   };
+}
+
+/// 기한 칩 — "~11/30"(보통) · "기한 지남"(빨강)
+class _DueChip extends StatelessWidget {
+  const _DueChip({
+    required this.text,
+    required this.overdue,
+    required this.onBrand,
+  });
+
+  final String text;
+  final bool overdue;
+  final bool onBrand;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fg = onBrand
+        ? AppSemanticColors.textInverse
+        : (overdue
+              ? AppSemanticColors.statusErrorText
+              : AppSemanticColors.textSecondary);
+    final Color? bg = overdue && !onBrand
+        ? AppSemanticColors.statusErrorBackground
+        : null;
+    return Semantics(
+      label: overdue ? '기한 지남' : '기한 ${text.substring(1)}',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 24),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(AppBorderRadius.full),
+          border: bg == null
+              ? Border.all(color: fg.withValues(alpha: onBrand ? 0.5 : 0.4))
+              : null,
+        ),
+        child: Text(
+          text,
+          style: AppTypography.labelMedium.copyWith(
+            color: fg,
+            fontWeight: AppTypography.fontWeightSemibold,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 enum _ButtonKind { primary, secondary, quiet }
@@ -185,9 +273,7 @@ class _FooterButton extends StatelessWidget {
     const teal = AppSemanticColors.interactivePrimaryDefault;
     const white = AppSemanticColors.textInverse;
     final accent = onBrand ? white : teal;
-    final fill = kind == _ButtonKind.primary
-        ? (onBrand ? white : teal)
-        : null;
+    final fill = kind == _ButtonKind.primary ? (onBrand ? white : teal) : null;
     final textColor = switch (kind) {
       _ButtonKind.primary => onBrand ? teal : white,
       _ButtonKind.secondary => accent,
@@ -212,7 +298,9 @@ class _FooterButton extends StatelessWidget {
             widthFactor: 1,
             child: Container(
               height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space3),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space3,
+              ),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: fill,

@@ -25,6 +25,21 @@ enum ChatTaskStatus {
   String get wire => name.toUpperCase();
 }
 
+/// 업무 담당자 한 명 — 업무진행도의 담당자(여럿일 수 있다)
+class ChatTaskPerson {
+  const ChatTaskPerson({required this.id, this.name});
+
+  final String id;
+  final String? name;
+
+  factory ChatTaskPerson.fromJson(Map<String, dynamic> json) => ChatTaskPerson(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString(),
+  );
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+}
+
 class ChatTask {
   const ChatTask({
     required this.id,
@@ -37,6 +52,11 @@ class ChatTask {
     this.completedById,
     this.completedByName,
     this.completedAt,
+    this.assignees = const [],
+    this.progress = 0,
+    this.dueDate,
+    this.importance,
+    this.workTaskId,
   });
 
   final int id;
@@ -49,6 +69,28 @@ class ChatTask {
   final String? completedById;
   final String? completedByName;
   final DateTime? completedAt;
+
+  /// 업무진행도 담당자 전부(서버 G). 알약·권한은 이것을 쓴다 — 없으면 [assigneeId] 하나로 대신한다
+  final List<ChatTaskPerson> assignees;
+
+  /// 업무진행도 진행률 0~100
+  final int progress;
+
+  /// 기한(날짜만)
+  final DateTime? dueDate;
+  final String? importance;
+
+  /// 짝이 된 업무진행도 업무 — 알약을 눌러 연다
+  final int? workTaskId;
+
+  /// 담당자 목록 — 새 필드가 없으면(옛 서버) 채팅이 기억한 한 명
+  List<ChatTaskPerson> get allAssignees {
+    if (assignees.isNotEmpty) return assignees;
+    if (assigneeId != null) {
+      return [ChatTaskPerson(id: assigneeId!, name: assigneeName)];
+    }
+    return const [];
+  }
 
   static String? _s(Object? v) {
     final s = v?.toString();
@@ -83,7 +125,23 @@ class ChatTask {
       completedById: _s(json['completedById']),
       completedByName: _s(json['completedByName']),
       completedAt: DateTime.tryParse(_s(json['completedAt']) ?? ''),
+      assignees: [
+        if (json['assignees'] is List)
+          for (final a in json['assignees'] as List)
+            if (a is Map<String, dynamic>) ChatTaskPerson.fromJson(a),
+      ],
+      progress: ((json['progress'] as num?)?.toInt() ?? 0).clamp(0, 100),
+      dueDate: _date(json['dueDate']),
+      importance: _s(json['importance']),
+      workTaskId: (json['workTaskId'] as num?)?.toInt(),
     );
+  }
+
+  static DateTime? _date(Object? raw) {
+    final t = _s(raw);
+    if (t == null || t.length < 10) return null;
+    final d = DateTime.tryParse(t.substring(0, 10));
+    return d == null ? null : DateTime(d.year, d.month, d.day);
   }
 
   Map<String, dynamic> toJson() => {
@@ -97,5 +155,14 @@ class ChatTask {
     'completedById': completedById,
     'completedByName': completedByName,
     'completedAt': completedAt?.toIso8601String(),
+    'assignees': [for (final a in assignees) a.toJson()],
+    'progress': progress,
+    'dueDate': dueDate == null
+        ? null
+        : '${dueDate!.year.toString().padLeft(4, '0')}-'
+              '${dueDate!.month.toString().padLeft(2, '0')}-'
+              '${dueDate!.day.toString().padLeft(2, '0')}',
+    'importance': importance,
+    'workTaskId': workTaskId,
   };
 }

@@ -64,6 +64,14 @@ class WorkTask {
   /// 관리자·등록한 사람만 지울 수 있다
   final bool canDelete;
 
+  /// 채팅에서 올린 업무의 출처 — 글이나 방이 지워졌으면 모두 null
+  final int? sourceChatRoomId;
+  final int? sourceChatMessageId;
+  final String? sourceChatRoomName;
+
+  /// 내가 그 채팅방의 참여자인가(아니면 '채팅에서 보기'를 못 연다)
+  final bool canOpenSourceChat;
+
   const WorkTask({
     required this.id,
     required this.content,
@@ -76,6 +84,10 @@ class WorkTask {
     this.completedAt,
     this.canEdit = false,
     this.canDelete = false,
+    this.sourceChatRoomId,
+    this.sourceChatMessageId,
+    this.sourceChatRoomName,
+    this.canOpenSourceChat = false,
   });
 
   factory WorkTask.fromJson(Map<String, dynamic> json) {
@@ -102,8 +114,21 @@ class WorkTask {
       completedAt: DateTime.tryParse(json['completedAt']?.toString() ?? ''),
       canEdit: json['canEdit'] == true,
       canDelete: json['canDelete'] == true,
+      sourceChatRoomId: (json['sourceChatRoomId'] as num?)?.toInt(),
+      sourceChatMessageId: (json['sourceChatMessageId'] as num?)?.toInt(),
+      sourceChatRoomName: _nonEmpty(json['sourceChatRoomName']),
+      canOpenSourceChat: json['canOpenSourceChat'] == true,
     );
   }
+
+  static String? _nonEmpty(Object? v) {
+    final s = v?.toString().trim();
+    return (s == null || s.isEmpty || s == 'null') ? null : s;
+  }
+
+  /// 채팅에서 올린 업무이고 출처 글이 아직 있다
+  bool get hasSourceChat =>
+      sourceChatRoomId != null && sourceChatMessageId != null;
 
   bool get isDone => completedAt != null || progress >= 100;
 }
