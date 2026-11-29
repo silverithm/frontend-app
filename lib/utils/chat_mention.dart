@@ -5,7 +5,8 @@ import '../models/chat_participant.dart';
 /// 본문은 그냥 글자다(`@요양팀 오늘 목욕 순서 확인 @김복순`). 서버도 웹도 같은 규칙으로
 /// "아는 이름"을 찾아 칠한다 — 이름 바로 뒤 글자가 글자·숫자가 아니어야 한 토큰이다.
 
-/// 서버가 정한 기본 팀 — 방에 아직 못 받았어도 본문 속 호출은 팀으로 칠한다.
+/// 처음 만들어 주는 기본 팀 — 팀은 기관마다 만들고 순서도 서버가 정한다.
+/// 방의 팀 목록을 아직 못 받았을 때만 본문 속 호출을 칠하는 대체용.
 const kPresetTeams = ['사무팀', '간호팀', '요양팀', '지원팀'];
 
 class MentionTeam {
@@ -190,7 +191,7 @@ class MentionNames {
   final Set<String> elders;
   final String myName;
 
-  /// 방의 참여자·mention-targets에서 만든다. 기본 팀 넷은 늘 들어간다.
+  /// 방의 참여자·mention-targets에서 만든다. 팀 목록을 못 받았으면 기본 팀 넷이 대신 들어간다.
   factory MentionNames.from({
     required List<ChatParticipant> participants,
     MentionTargets targets = MentionTargets.empty,
@@ -202,7 +203,8 @@ class MentionNames {
           if (p.userName.isNotEmpty) p.userName,
       },
       teams: {
-        ...kPresetTeams,
+        // 서버가 준 팀이 있으면 그것만(지워진 팀 이름을 칠하지 않는다)
+        if (targets.teams.isEmpty) ...kPresetTeams,
         for (final t in targets.teams)
           if (t.name.isNotEmpty) t.name,
       },

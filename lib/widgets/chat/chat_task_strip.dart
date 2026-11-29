@@ -15,18 +15,23 @@ class ChatTaskStrip extends StatelessWidget {
     super.key,
     required this.task,
     required this.onAction,
+    this.viewer,
     this.onBrand = false,
   });
 
   final ChatTask task;
   final ValueChanged<ChatTaskAction> onAction;
 
+  /// 보는 사람 — 권한에 맞는 단추만 낸다. 없으면 모두
+  final ChatTaskViewer? viewer;
+
   /// 내 말풍선(틸) 위인지 — 글자·바탕 색이 바뀐다
   final bool onBrand;
 
   @override
   Widget build(BuildContext context) {
-    final spec = chatTaskStripSpec(task);
+    final spec = chatTaskStripSpec(task, viewer: viewer);
+    if (spec.hidden) return const SizedBox.shrink();
     final fg = onBrand
         ? AppSemanticColors.textInverse
         : AppSemanticColors.textPrimary;
@@ -80,7 +85,8 @@ class ChatTaskStrip extends StatelessWidget {
               label: action.label,
               color: accent,
               // 되돌리기는 글자 단추(작게), 나머지는 눌림 영역이 뚜렷한 단추
-              quiet: action == ChatTaskAction.reopen,
+              quiet: action == ChatTaskAction.reopen ||
+                  action == ChatTaskAction.dismiss,
               onTap: () => onAction(action),
             ),
         ],

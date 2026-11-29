@@ -1938,6 +1938,9 @@ class ChatProvider with ChangeNotifier {
   Future<bool> reopenTask(ChatMessage message) =>
       _runTaskAction(message, 'reopen');
 
+  Future<bool> dismissTask(ChatMessage message) =>
+      _runTaskAction(message, 'dismiss');
+
   /// 시험용 — 방과 메시지를 직접 심는다
   @visibleForTesting
   void debugSeed({ChatRoom? room, List<ChatMessage>? messages}) {

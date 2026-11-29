@@ -20,6 +20,7 @@ import '../providers/chat_provider.dart';
 import '../providers/schedule_provider.dart';
 import '../models/chat_room.dart';
 import '../models/chat_message.dart';
+import '../models/chat_task.dart';
 import '../models/chat_participant.dart';
 import '../models/schedule_colors.dart';
 import '../services/api_service.dart';
@@ -4456,7 +4457,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     bool isMyMessage,
   ) {
     final body = _buildMessageBody(message, textColor, isMyMessage);
-    final task = message.isDeleted ? null : message.task;
+    final rawTask = message.isDeleted ? null : message.task;
+    // 업무에서 뺀 글은 띠 없이 그냥 글
+    final task = rawTask?.status == ChatTaskStatus.dismissed ? null : rawTask;
     final hasQuote = message.replyToId != null && !message.isDeleted;
     if (!hasQuote && task == null) return body;
 
@@ -4474,8 +4477,26 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
           ChatTaskStrip(
             task: task,
             onBrand: isMyMessage,
+            viewer: _taskViewer(message),
             onAction: (action) => _onTaskAction(message, action),
           ),
+      ],
+    );
+  }
+
+  /// 이 글의 업무 띠를 누가 보는지 — 나·관리자 여부·요청자·내 팀
+  ChatTaskViewer? _taskViewer(ChatMessage message) {
+    final me = context.read<AuthProvider>().currentUser;
+    if (me == null) return null;
+    final myId = me.chatUserId;
+    final targets = context.read<ChatProvider>().mentionTargetsFor(widget.room.id);
+    return ChatTaskViewer(
+      myId: myId,
+      isAdmin: AdminUtils.isAdmin(me),
+      senderId: message.senderId,
+      myTeams: [
+        for (final t in targets.teams)
+          if (t.members.any((m) => m.userId == myId)) t.name,
       ],
     );
   }
@@ -4491,6 +4512,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         await chat.completeTask(message);
       case ChatTaskAction.reopen:
         await chat.reopenTask(message);
+      case ChatTaskAction.dismiss:
+        final ok = await AppDialog.showConfirm(
+          context,
+          title: '업무에서 뺄까요?',
+          message: '이 글은 그대로 두고 업무 띠만 없애요.\n빼면 다시 되돌릴 수 없어요.',
+          confirmText: '업무 아님',
+        );
+        if (ok != true || !mounted) return;
+        await chat.dismissTask(message);
       case ChatTaskAction.assign:
         final picked = await _pickAssignee(message, me?.chatUserId);
         if (picked == null || !mounted) return;

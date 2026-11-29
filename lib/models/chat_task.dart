@@ -3,7 +3,10 @@
 enum ChatTaskStatus {
   open,
   assigned,
-  done;
+  done,
+
+  /// 요청자·관리자가 '업무 아님'으로 뺀 것 — 띠를 그리지 않는다
+  dismissed;
 
   static ChatTaskStatus parse(String? raw) {
     switch (raw?.toUpperCase()) {
@@ -11,6 +14,8 @@ enum ChatTaskStatus {
         return ChatTaskStatus.assigned;
       case 'DONE':
         return ChatTaskStatus.done;
+      case 'DISMISSED':
+        return ChatTaskStatus.dismissed;
       case 'OPEN':
       default:
         return ChatTaskStatus.open;

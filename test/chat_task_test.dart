@@ -125,8 +125,8 @@ void main() {
     test('OPEN', () {
       final spec = chatTaskStripSpec(ChatTask.fromJson(_task('OPEN')));
       expect(spec.label, '요양팀 업무');
-      expect(spec.actions, [ChatTaskAction.take, ChatTaskAction.assign]);
-      expect(spec.actions.map((a) => a.label), ['내가 할게요', '전달']);
+      expect(spec.actions.take(2), [ChatTaskAction.take, ChatTaskAction.assign]);
+      expect(spec.actions.take(2).map((a) => a.label), ['내가 할게요', '전달']);
     });
 
     test('ASSIGNED', () {
@@ -181,6 +181,106 @@ void main() {
       );
       expect(find.text('되돌리기'), findsOneWidget);
       expect(find.text('내가 할게요'), findsNothing);
+    });
+  });
+
+  group('업무 띠 권한 (CONTRACT B1)', () {
+    ChatTask t(String status, {String? assigneeId, String? doneId}) =>
+        ChatTask.fromJson({
+          ..._task(status, assignee: assigneeId == null ? null : '담당'),
+          'assigneeId': assigneeId,
+          'completedById': doneId,
+        });
+    ChatTaskViewer who(
+      String id, {
+      bool admin = false,
+      List<String> teams = const [],
+    }) => ChatTaskViewer(
+      myId: id,
+      isAdmin: admin,
+      senderId: '20',
+      myTeams: teams,
+    );
+    List<ChatTaskAction> acts(ChatTask task, ChatTaskViewer v) =>
+        chatTaskStripSpec(task, viewer: v).actions;
+
+    test('OPEN — 아무나 맡기·전달, 빼기는 요청자·관리자만', () {
+      expect(acts(t('OPEN'), who('99')), [
+        ChatTaskAction.take,
+        ChatTaskAction.assign,
+      ]);
+      expect(acts(t('OPEN'), who('20')), contains(ChatTaskAction.dismiss));
+      expect(
+        acts(t('OPEN'), who('99', admin: true)),
+        contains(ChatTaskAction.dismiss),
+      );
+    });
+
+    test('OPEN 완료는 요청자·관리자·그 팀 사람만', () {
+      expect(acts(t('OPEN'), who('99')), isNot(contains(ChatTaskAction.complete)));
+      expect(
+        acts(t('OPEN'), who('99', teams: ['요양팀'])),
+        contains(ChatTaskAction.complete),
+      );
+      expect(
+        acts(t('OPEN'), who('99', teams: ['사무팀'])),
+        isNot(contains(ChatTaskAction.complete)),
+      );
+      expect(acts(t('OPEN'), who('20')), contains(ChatTaskAction.complete));
+    });
+
+    test('ASSIGNED — 담당자·요청자·관리자만 완료·전달', () {
+      final task = t('ASSIGNED', assigneeId: '12');
+      expect(acts(task, who('99')), isEmpty);
+      expect(acts(task, who('12')), [
+        ChatTaskAction.complete,
+        ChatTaskAction.assign,
+      ]);
+      expect(acts(task, who('20')), isNotEmpty);
+      expect(acts(task, who('99', admin: true)), isNotEmpty);
+    });
+
+    test('DONE — 완료한 사람·담당자·요청자·관리자만 되돌리기', () {
+      final task = t('DONE', assigneeId: '12', doneId: '13');
+      expect(acts(task, who('99')), isEmpty);
+      expect(acts(task, who('13')), [ChatTaskAction.reopen]);
+      expect(acts(task, who('12')), [ChatTaskAction.reopen]);
+      expect(acts(task, who('20')), [ChatTaskAction.reopen]);
+      expect(acts(task, who('99', admin: true)), [ChatTaskAction.reopen]);
+    });
+
+    test('DISMISSED — 띠를 그리지 않는다', () {
+      final spec = chatTaskStripSpec(t('DISMISSED'), viewer: who('20'));
+      expect(spec.hidden, isTrue);
+      expect(ChatTaskStatus.parse('dismissed'), ChatTaskStatus.dismissed);
+    });
+
+    testWidgets('DISMISSED 위젯은 아무것도 없다', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatTaskStrip(task: t('DISMISSED'), onAction: (_) {}),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('chat-task-strip')), findsNothing);
+    });
+
+    testWidgets('업무 아님 단추가 dismiss를 올린다', (tester) async {
+      final tapped = <ChatTaskAction>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatTaskStrip(
+              task: t('OPEN'),
+              viewer: who('20'),
+              onAction: tapped.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('업무 아님'));
+      expect(tapped, [ChatTaskAction.dismiss]);
     });
   });
 
@@ -257,7 +357,12 @@ void main() {
       final p = make(api);
       await p.completeTask(p.messages.first);
       await p.reopenTask(p.messages.first);
-      expect(api.calls.map((c) => c.split(':').first), ['complete', 'reopen']);
+      await p.dismissTask(p.messages.first);
+      expect(api.calls.map((c) => c.split(':').first), [
+        'complete',
+        'reopen',
+        'dismiss',
+      ]);
 
       api.failWith = Exception('x');
       final ok = await p.completeTask(p.messages.first);
