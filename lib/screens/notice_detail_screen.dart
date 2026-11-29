@@ -196,7 +196,9 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
                                     color: AppSemanticColors.textTertiary,
                                   ),
                                 ),
-                                const Spacer(),
+                                // 날짜 옆에 붙인다 — Spacer는 이름 Flexible과 남는 폭을 반씩 나눠
+                                // 조회수가 줄 가운데쯤에 떠 있었다
+                                const SizedBox(width: AppSpacing.space3),
                                 const Icon(
                                   Icons.visibility_outlined,
                                   size: 16,
