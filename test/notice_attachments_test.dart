@@ -201,8 +201,16 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byKey(const ValueKey('notice-image-2')));
-      expect(tapped, [2]);
+      // 4장은 두 칸 — 800x600 시험 화면에서 첫 줄(0·1)만 다 보인다
+      await tester.tap(find.byKey(const ValueKey('notice-image-1')));
+      expect(tapped, [1]);
+    });
+
+    test('칸 수 — 한 장 1칸, 2·4장 2칸(마지막 줄에 한 장만 남지 않게), 그 밖 3칸', () {
+      expect(
+        [for (var n = 1; n <= 7; n++) NoticeImageGrid.columnsFor(n)],
+        [1, 2, 3, 2, 3, 3, 3],
+      );
     });
   });
 

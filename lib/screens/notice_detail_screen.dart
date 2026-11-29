@@ -543,10 +543,11 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
           if (images.isNotEmpty) ...[
             _cardTitle('사진 ${images.length}'),
             Padding(
+              // 카드 8 + 12 = 20 — 제목·파일 줄과 같은 왼쪽 선
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.space2,
+                AppSpacing.space3,
                 0,
-                AppSpacing.space2,
+                AppSpacing.space3,
                 AppSpacing.space2,
               ),
               child: NoticeImageGrid(

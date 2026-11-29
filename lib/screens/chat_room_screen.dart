@@ -530,8 +530,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     }
 
     // 입력 바 바로 위 흰 목록 — 대화와는 입력 바와 같은 아주 옅은 선 하나로만 가른다(B안)
+    // 높이: 키보드를 뺀 화면의 절반(220~360). 220 고정이면 팀 세 줄만 보여 직원·어르신 묶음이 숨었다
+    final media = MediaQuery.of(context);
+    final maxHeight = ((media.size.height - media.viewInsets.bottom) * 0.5)
+        .clamp(220.0, 360.0);
     return Container(
-      constraints: const BoxConstraints(maxHeight: 220),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: const BoxDecoration(
         color: AppSemanticColors.surfaceCard,
         border: Border(
