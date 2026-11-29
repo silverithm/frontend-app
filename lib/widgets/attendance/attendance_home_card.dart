@@ -108,6 +108,18 @@ class AttendanceHomeCard extends StatelessWidget {
               ),
             ],
           ),
+          if (done && today?.checkInTime != null) ...[
+            const SizedBox(height: AppSpacing.space1),
+            Padding(
+              padding: const EdgeInsets.only(left: 52),
+              child: Text(
+                '출근 ${today!.checkInTime} · 오늘 기록을 마쳤어요',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppSemanticColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
           if (working && today?.checkInTime != null) ...[
             const SizedBox(height: AppSpacing.space1),
             Padding(
@@ -124,6 +136,10 @@ class AttendanceHomeCard extends StatelessWidget {
           SeedButton(
             key: const ValueKey('attendance-action'),
             label: todayActionLabel(loaded ? today : null),
+            // 퇴근을 마쳤으면 옅게 — 하루가 끝났는데 진한 '퇴근하기'가 또 찍으라는 것처럼 보였다
+            variant: done
+                ? SeedButtonVariant.neutralWeak
+                : SeedButtonVariant.brandSolid,
             size: SeedButtonSize.large,
             prefixIcon: Icons.qr_code_scanner_rounded,
             onPressed: () => _scan(context),

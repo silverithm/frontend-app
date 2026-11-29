@@ -129,7 +129,7 @@ void main() {
         checkOutTime: '18:05',
       );
       expect(todayStatusLabel(done), '퇴근 18:05');
-      expect(todayActionLabel(done), 'QR 찍고 퇴근하기');
+      expect(todayActionLabel(done), '퇴근 다시 찍기');
     });
 
     test('MyAttendance·AttendanceDaily 파싱은 빈 값에도 안전하다', () {

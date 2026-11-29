@@ -169,8 +169,14 @@ String todayStatusLabel(AttendanceDay? today) {
 }
 
 /// 홈 카드의 큰 단추 글자
+/// 퇴근을 마친 뒤에도 단추는 남는다 — 일찍 찍었으면 다시 찍어 퇴근 시간을 늦출 수 있다(서버가 되물은 뒤 덮어쓴다)
 String todayActionLabel(AttendanceDay? today) {
-  return todayStateOf(today) == TodayAttendanceState.before
-      ? 'QR 찍고 출근하기'
-      : 'QR 찍고 퇴근하기';
+  switch (todayStateOf(today)) {
+    case TodayAttendanceState.before:
+      return 'QR 찍고 출근하기';
+    case TodayAttendanceState.working:
+      return 'QR 찍고 퇴근하기';
+    case TodayAttendanceState.done:
+      return '퇴근 다시 찍기';
+  }
 }
