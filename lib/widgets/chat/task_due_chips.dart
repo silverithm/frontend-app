@@ -41,7 +41,7 @@ class TaskDueChips extends StatelessWidget {
     final base = now ?? DateTime.now();
     return Wrap(
       spacing: AppSpacing.space1_5,
-      runSpacing: AppSpacing.space1,
+      runSpacing: 0,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final p in chatTaskDuePresets(base))
@@ -88,11 +88,11 @@ class _DueChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: radius,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 36),
+          constraints: const BoxConstraints(minHeight: 32),
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: 30,
+              height: 28,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.space3,
               ),

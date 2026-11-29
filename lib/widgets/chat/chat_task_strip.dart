@@ -56,13 +56,13 @@ class ChatTaskStrip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(height: 1, color: divider),
-            const SizedBox(height: AppSpacing.space2),
+            const SizedBox(height: AppSpacing.space1),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               runAlignment: WrapAlignment.end,
               spacing: AppSpacing.space2,
-              runSpacing: AppSpacing.space1,
+              runSpacing: 0,
               children: [
                 Wrap(
                   spacing: AppSpacing.space1,
@@ -294,7 +294,7 @@ class _FooterButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: radius,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          constraints: const BoxConstraints(minHeight: 40, minWidth: 44),
           child: Center(
             widthFactor: 1,
             child: Container(

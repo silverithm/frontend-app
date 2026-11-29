@@ -5149,7 +5149,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     final on = _asTask;
     const teal = AppSemanticColors.interactivePrimaryDefault;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+      padding: const EdgeInsets.only(bottom: AppSpacing.space1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5170,7 +5170,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                   }
                 }),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 36),
+                  constraints: const BoxConstraints(minHeight: 32),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.space3,
@@ -5217,7 +5217,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
                 color: AppSemanticColors.textTertiary,
               ),
             ),
-            const SizedBox(height: AppSpacing.space1),
             Row(
               children: [
                 Text(

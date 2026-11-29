@@ -78,7 +78,7 @@ class _MakeTaskSheetState extends State<MakeTaskSheet> {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.space4),
+        const SizedBox(height: AppSpacing.space3),
         Text(
           '기한',
           style: AppTypography.labelLarge.copyWith(
