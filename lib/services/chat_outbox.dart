@@ -51,6 +51,9 @@ class OutboxEntry {
   final String? filePath;
   final String? batchId;
   final int? batchSize;
+
+  /// 팀 호출을 업무로 올리며 보낸 글인가(서버 asTask)
+  final bool asTask;
   final DateTime createdAt;
 
   /// 이 앱 실행 중에 만들어진 것인가. 저장소에서 되살린 것은 false —
@@ -68,6 +71,7 @@ class OutboxEntry {
     this.filePath,
     this.batchId,
     this.batchSize,
+    this.asTask = false,
     required this.createdAt,
     this.inSession = true,
   });
@@ -86,6 +90,7 @@ class OutboxEntry {
         filePath: filePath,
         batchId: batchId,
         batchSize: batchSize,
+        asTask: asTask,
         createdAt: createdAt,
         inSession: true,
       );
@@ -101,6 +106,7 @@ class OutboxEntry {
         if (filePath != null) 'filePath': filePath,
         if (batchId != null) 'batchId': batchId,
         if (batchSize != null) 'batchSize': batchSize,
+        if (asTask) 'asTask': true,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -116,6 +122,7 @@ class OutboxEntry {
         filePath: json['filePath'] as String?,
         batchId: json['batchId'] as String?,
         batchSize: (json['batchSize'] as num?)?.toInt(),
+        asTask: json['asTask'] == true,
         createdAt:
             DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
         inSession: false,

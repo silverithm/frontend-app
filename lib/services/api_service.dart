@@ -3305,6 +3305,7 @@ class ApiService {
     required String senderName,
     int? replyToId,
     String? clientMessageId,
+    bool asTask = false,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/chat/rooms/$roomId/messages');
@@ -3318,6 +3319,8 @@ class ApiService {
         if (replyToId != null) 'replyToId': replyToId,
         // 같은 식별자로 다시 보내면 서버는 새로 저장하지 않는다 — 소켓 전송 뒤 응답을 못 받았을 때의 재전송용
         if (clientMessageId != null) 'clientMessageId': clientMessageId,
+        // 팀 호출을 업무로 올릴 때만 — 안 보내면 서버는 업무를 만들지 않는다
+        if (asTask) 'asTask': true,
       };
 
       print('[API] 메시지 전송: $uri');
@@ -3357,6 +3360,14 @@ class ApiService {
             ? json.encode({'userId': userId, 'userName': userName})
             : null,
       );
+    });
+  }
+
+  /// 보낸 글을 업무로 만든다(빼 둔 업무면 되살린다). 갱신된 메시지가 돌아온다.
+  Future<Map<String, dynamic>> makeChatTask(int messageId) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/chat/messages/$messageId/task');
+      return await http.post(uri, headers: await _getHeaders());
     });
   }
 

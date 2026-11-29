@@ -834,6 +834,7 @@ class ChatProvider with ChangeNotifier {
     required String senderName,
     int? replyToId,
     String? clientMessageId,
+    bool asTask = false,
   }) {
     if (_stompClient == null || !_stompClient!.connected) {
       print('[ChatProvider] WebSocket 미연결 - 메시지 전송 불가');
@@ -850,6 +851,7 @@ class ChatProvider with ChangeNotifier {
       if (replyToId != null) 'replyToId': replyToId,
       // 서버가 그대로 되돌려주는 식별자 — 에코를 내 말풍선에 붙이고, 재전송 중복을 막는다
       if (clientMessageId != null) 'clientMessageId': clientMessageId,
+      if (asTask && type == MessageType.text) 'asTask': true,
     };
 
     _stompClient!.send(
@@ -1431,9 +1433,11 @@ class ChatProvider with ChangeNotifier {
     required String senderId,
     required String senderName,
     ChatMessage? replyTo,
+    bool asTask = false,
   }) async {
     final now = DateTime.now();
     final entry = OutboxEntry(
+      asTask: asTask,
       localId: 'local_${now.millisecondsSinceEpoch}_${_pendingLocalIdSeq++}',
       clientMessageId: newClientMessageId(),
       roomId: roomId,
@@ -1480,6 +1484,7 @@ class ChatProvider with ChangeNotifier {
         senderName: senderName,
         replyToId: replyTo?.id,
         clientMessageId: entry.clientMessageId,
+        asTask: asTask,
       );
       _startAckTimer(entry);
       return true;
@@ -1542,6 +1547,7 @@ class ChatProvider with ChangeNotifier {
           senderName: entry.senderName,
           replyToId: entry.replyToId,
           clientMessageId: entry.clientMessageId,
+          asTask: entry.asTask,
         );
       }
 
@@ -1940,6 +1946,26 @@ class ChatProvider with ChangeNotifier {
 
   Future<bool> dismissTask(ChatMessage message) =>
       _runTaskAction(message, 'dismiss');
+
+  /// 보낸 글을 업무로 만든다 — 서버가 돌려준 메시지로 말풍선을 갈아끼운다.
+  Future<bool> makeTask(ChatMessage message) async {
+    if (message.id <= 0) return false;
+    try {
+      final response = await _taskApi.makeChatTask(message.id);
+      final raw = response['message'] is Map<String, dynamic>
+          ? response['message'] as Map<String, dynamic>
+          : response;
+      if (raw['id'] != null) _replaceMessageById(ChatMessage.fromJson(raw));
+      return true;
+    } catch (e) {
+      debugPrint('[ChatProvider] 업무로 만들기 실패: $e');
+      final reason = e is ApiException && e.message.trim().isNotEmpty
+          ? e.message.trim()
+          : null;
+      setError(reason ?? '업무로 만들지 못했습니다. 잠시 뒤 다시 해 주세요.');
+      return false;
+    }
+  }
 
   /// 시험용 — 방과 메시지를 직접 심는다
   @visibleForTesting

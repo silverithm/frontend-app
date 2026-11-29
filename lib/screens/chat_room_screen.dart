@@ -31,6 +31,7 @@ import '../utils/admin_utils.dart';
 import '../utils/message_links.dart';
 import '../utils/chat_date_jump.dart';
 import '../utils/chat_mention.dart';
+import '../utils/chat_task_compose.dart';
 import '../utils/chat_task_strip.dart';
 import '../utils/chat_time_format.dart';
 import '../utils/file_download_open.dart';
@@ -94,6 +95,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   ChatMessage? _editingMessage;
   /// 답장 대상. 수정과 마찬가지로 입력창 위에 원문 미리보기를 띄운다.
   ChatMessage? _replyingTo;
+
+  /// 입력창 '업무로 등록' 칩 — 글에 @팀이 있을 때만 보이고, 보내면 꺼진다
+  bool _asTask = false;
+  bool _showAsTaskChip = false;
 
   // dispose 안전을 위해 provider 캐시
   late final ChatProvider _chatProvider;
@@ -405,8 +410,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     }
   }
 
+  /// 이 방에서 부를 수 있는 팀 이름들(mention-targets)
+  List<String> get _roomTeamNames => [
+    for (final t in context.read<ChatProvider>().mentionTargetsFor(widget.room.id).teams)
+      t.name,
+  ];
+
   void _onTextChanged() {
     _updateMentionCandidates();
+    // @팀 호출이 글에서 사라지면 칩도 접고 꺼 둔다
+    final teamCalled =
+        _editingMessage == null && draftMentionsTeam(_messageController.text, _roomTeamNames);
+    if (_asTask && !teamCalled) {
+      setState(() => _asTask = false);
+    } else if (teamCalled != _showAsTaskChip) {
+      setState(() => _showAsTaskChip = teamCalled);
+    }
 
     final chatProvider = context.read<ChatProvider>();
     final authProvider = context.read<AuthProvider>();
@@ -717,12 +736,25 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     final replyTarget = _replyingTo;
     if (replyTarget != null) _cancelReplying();
 
+    final asTask = shouldSendAsTask(
+      chipOn: _asTask,
+      text: content,
+      teamNames: _roomTeamNames,
+    );
+    if (_asTask || _showAsTaskChip) {
+      setState(() {
+        _asTask = false;
+        _showAsTaskChip = false;
+      });
+    }
+
     await chatProvider.sendTextMessage(
       widget.room.id,
       content,
       senderId: userId,
       senderName: userName,
       replyTo: replyTarget,
+      asTask: asTask,
     );
 
     // 스크롤을 맨 아래로
@@ -3346,6 +3378,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
             label: '업무에서 빼기',
             onSelected: () => _onTaskAction(message, ChatTaskAction.dismiss),
           ),
+        // 팀 호출만 한 글을 나중에 업무로 — 보낸 사람·관리자, 업무가 없거나 뺀 글
+        if (canMakeChatTask(
+          isText: message.type == MessageType.text,
+          isDeleted: message.isDeleted,
+          task: message.task,
+          viewer: _taskViewer(message),
+        ))
+          AppSheetAction(
+            icon: Icons.add_task_rounded,
+            label: '업무로 만들기',
+            onSelected: () => _makeTask(message),
+          ),
         AppSheetAction(
           icon: Icons.visibility_outlined,
           label: '읽은 사람 보기',
@@ -4508,6 +4552,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     );
   }
 
+  Future<void> _makeTask(ChatMessage message) async {
+    final chat = context.read<ChatProvider>();
+    await chat.makeTask(message);
+    if (!mounted) return;
+    if (chat.errorMessage.isNotEmpty) {
+      AppSnackBar.showError(context, message: chat.errorMessage);
+      chat.clearError();
+    }
+  }
+
   /// 업무 띠 단추 — 서버가 돌려준 메시지로 provider가 말풍선을 갈아끼운다.
   Future<void> _onTaskAction(ChatMessage message, ChatTaskAction action) async {
     final chat = context.read<ChatProvider>();
@@ -4523,7 +4577,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         final ok = await AppDialog.showConfirm(
           context,
           title: '업무에서 뺄까요?',
-          message: '이 글은 그대로 두고 업무 띠만 없애요.\n빼면 다시 되돌릴 수 없어요.',
+          message: '이 글은 그대로 두고 업무 띠만 없애요.\n필요하면 "업무로 만들기"로 다시 올릴 수 있어요.',
           confirmText: '업무 아님',
         );
         if (ok != true || !mounted) return;
@@ -4865,6 +4919,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         children: [
           if (_editingMessage != null) _buildEditingBanner(),
           if (_replyingTo != null) _buildReplyingBanner(),
+          if (_showAsTaskChip && _editingMessage == null) _buildAsTaskChip(),
           Row(
         // 여러 줄로 늘어나도 첨부·전송 버튼은 입력 상자 **아래**에 붙어 있다(카톡·Slack과 같다)
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -5048,6 +5103,73 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
               color: AppSemanticColors.textTertiary,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// '업무로 등록' 토글 칩 — 팀을 부르는 글에만. 켜면 틸로 채우고 안내 한 줄이 붙는다.
+  Widget _buildAsTaskChip() {
+    final on = _asTask;
+    const teal = AppSemanticColors.interactivePrimaryDefault;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            button: true,
+            toggled: on,
+            label: '업무로 등록',
+            child: Material(
+              color: on ? teal : AppSemanticColors.fillDefault,
+              borderRadius: BorderRadius.circular(AppBorderRadius.full),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppBorderRadius.full),
+                onTap: () => setState(() => _asTask = !_asTask),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 36),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.space3,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          on
+                              ? Icons.check_box_rounded
+                              : Icons.check_box_outline_blank_rounded,
+                          size: AppSpacing.space4 + 2,
+                          color: on
+                              ? AppSemanticColors.textInverse
+                              : AppSemanticColors.textSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.space1 + 2),
+                        Text(
+                          '업무로 등록',
+                          style: AppTypography.labelMedium.copyWith(
+                            color: on
+                                ? AppSemanticColors.textInverse
+                                : AppSemanticColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (on) ...[
+            const SizedBox(height: AppSpacing.space1),
+            Text(
+              kAsTaskHint,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppSemanticColors.textTertiary,
+              ),
+            ),
+          ],
         ],
       ),
     );

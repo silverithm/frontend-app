@@ -60,6 +60,13 @@ class _TaskApi implements ApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> makeChatTask(int messageId) async {
+    if (failWith != null) throw failWith!;
+    calls.add('make:$messageId');
+    return response;
+  }
+
+  @override
   Future<Map<String, dynamic>> getChatMentionTargets(int roomId) async => {
     'teams': [
       {
@@ -331,6 +338,20 @@ void main() {
       expect(ok, isTrue);
       expect(api.calls.single, startsWith('take:11'));
       expect(p.messages.first.task!.assigneeName, '나');
+    });
+
+    test('업무로 만들기 — 서버가 돌려준 메시지로 바뀌고, 실패하면 서버 사유', () async {
+      final api = _TaskApi()
+        ..response = _msgJson(10, task: _task('OPEN'));
+      final p = make(api);
+      expect(p.messages.last.task, isNull);
+      expect(await p.makeTask(p.messages.last), isTrue);
+      expect(api.calls.single, 'make:10');
+      expect(p.messages.last.task!.status, ChatTaskStatus.open);
+
+      api.failWith = ApiException('이미 업무예요', 409);
+      expect(await p.makeTask(p.messages.last), isFalse);
+      expect(p.errorMessage, '이미 업무예요');
     });
 
     test('전달은 userId·userName을 함께 보낸다', () async {

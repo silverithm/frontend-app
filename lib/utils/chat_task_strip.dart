@@ -66,9 +66,10 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
 
   switch (task.status) {
     case ChatTaskStatus.open:
-      final teams = task.teams.isEmpty ? '팀' : task.teams.join('·');
+      // 팀 없이 업무로 올린 글(서버가 teams를 비워 줌)은 그냥 '업무'
+      final teams = task.teams.join('·');
       return ChatTaskStripSpec(
-        label: '$teams 업무',
+        label: teams.isEmpty ? '업무' : '$teams 업무',
         // 띠에는 두 단추만 — 완료는 맡은 뒤에, '업무 아님'은 글 길게 누르기 메뉴에([canDismissChatTask]).
         // 넷을 다 얹으면 말풍선 안에서 두 줄로 꺾여 띠가 높아졌다
         actions: const [
@@ -107,5 +108,18 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
 bool canDismissChatTask(ChatTask? task, ChatTaskViewer? viewer) {
   if (task == null || viewer == null) return false;
   if (task.status != ChatTaskStatus.open) return false;
+  return viewer._isRequester || viewer.isAdmin;
+}
+
+/// 글 길게 누르기 메뉴의 '업무로 만들기' — 보낸 사람·관리자, 지우지 않은 글자 글, 업무가 없거나 뺀 글.
+/// (서버 CONTRACT E와 같다. 업무를 뺀 글은 서버가 되살린다)
+bool canMakeChatTask({
+  required bool isText,
+  required bool isDeleted,
+  required ChatTask? task,
+  required ChatTaskViewer? viewer,
+}) {
+  if (viewer == null || !isText || isDeleted) return false;
+  if (task != null && task.status != ChatTaskStatus.dismissed) return false;
   return viewer._isRequester || viewer.isAdmin;
 }
