@@ -69,12 +69,10 @@ class ChatTaskStrip extends StatelessWidget {
                   runSpacing: AppSpacing.space1,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: _StatusPill(
-                        spec: spec,
-                        onBrand: onBrand,
-                        onTap: task.workTaskId != null ? onOpenWork : null,
-                      ),
+                    _StatusPill(
+                      spec: spec,
+                      onBrand: onBrand,
+                      onTap: task.workTaskId != null ? onOpenWork : null,
                     ),
                     if (chatTaskDueChip(task, today ?? DateTime.now())
                         case final due?) ...[
