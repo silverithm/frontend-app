@@ -4613,7 +4613,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
         final ok = await AppDialog.showConfirm(
           context,
           title: '업무에서 뺄까요?',
-          message: '이 글은 그대로 두고 업무 띠만 없애요.\n필요하면 "업무로 만들기"로 다시 올릴 수 있어요.',
+          message: '이 글은 그대로 두고 업무 표시만 없애요.\n필요하면 "업무로 만들기"로 다시 올릴 수 있어요.',
           confirmText: '업무 아님',
         );
         if (ok != true || !mounted) return;

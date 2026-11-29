@@ -64,8 +64,10 @@ class ChatTaskStrip extends StatelessWidget {
               spacing: AppSpacing.space2,
               runSpacing: AppSpacing.space1,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: AppSpacing.space1,
+                  runSpacing: AppSpacing.space1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Flexible(
                       child: _StatusPill(
@@ -76,7 +78,6 @@ class ChatTaskStrip extends StatelessWidget {
                     ),
                     if (chatTaskDueChip(task, today ?? DateTime.now())
                         case final due?) ...[
-                      const SizedBox(width: AppSpacing.space1),
                       _DueChip(
                         text: due.text,
                         overdue: due.overdue,
@@ -232,7 +233,6 @@ class _DueChip extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(AppBorderRadius.full),
@@ -240,11 +240,14 @@ class _DueChip extends StatelessWidget {
               ? Border.all(color: fg.withValues(alpha: onBrand ? 0.5 : 0.4))
               : null,
         ),
-        child: Text(
-          text,
-          style: AppTypography.labelMedium.copyWith(
-            color: fg,
-            fontWeight: AppTypography.fontWeightSemibold,
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            text,
+            style: AppTypography.labelMedium.copyWith(
+              color: fg,
+              fontWeight: AppTypography.fontWeightSemibold,
+            ),
           ),
         ),
       ),

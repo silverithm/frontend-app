@@ -96,7 +96,6 @@ class _DueChip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.space3,
               ),
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: selected ? AppSemanticColors.brandWeak : null,
                 borderRadius: radius,
@@ -104,13 +103,16 @@ class _DueChip extends StatelessWidget {
                   color: selected ? teal : AppSemanticColors.borderDefault,
                 ),
               ),
-              child: Text(
-                label,
-                style: AppTypography.labelMedium.copyWith(
-                  color: selected ? teal : AppSemanticColors.textSecondary,
-                  fontWeight: selected
-                      ? AppTypography.fontWeightSemibold
-                      : AppTypography.fontWeightMedium,
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: AppTypography.labelMedium.copyWith(
+                    color: selected ? teal : AppSemanticColors.textSecondary,
+                    fontWeight: selected
+                        ? AppTypography.fontWeightSemibold
+                        : AppTypography.fontWeightMedium,
+                  ),
                 ),
               ),
             ),
