@@ -12,16 +12,21 @@ enum ChatTaskAction {
   final String label;
 }
 
+/// 상태 알약 모양 — 담당 대기(중립) · 담당 있음(틸) · 완료(초록)
+enum ChatTaskPill { waiting, assigned, done }
+
 class ChatTaskStripSpec {
   const ChatTaskStripSpec({
     required this.label,
     required this.actions,
     this.done = false,
     this.hidden = false,
+    this.pill = ChatTaskPill.waiting,
   });
 
-  /// 띠 왼쪽 글
+  /// 푸터 왼쪽 상태 알약의 글
   final String label;
+  final ChatTaskPill pill;
   final List<ChatTaskAction> actions;
   final bool done;
 
@@ -66,11 +71,10 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
 
   switch (task.status) {
     case ChatTaskStatus.open:
-      // 팀 없이 업무로 올린 글(서버가 teams를 비워 줌)은 그냥 '업무'
-      final teams = task.teams.join('·');
+      // 팀 이름은 글 안 @팀 칩에 이미 있어 알약에 되풀이하지 않는다
       return ChatTaskStripSpec(
-        label: teams.isEmpty ? '업무' : '$teams 업무',
-        // 띠에는 두 단추만 — 완료는 맡은 뒤에, '업무 아님'은 글 길게 누르기 메뉴에([canDismissChatTask]).
+        label: '담당 대기',
+        // 푸터에는 두 단추만 — 완료는 맡은 뒤에, '업무 아님'은 글 길게 누르기 메뉴에([canDismissChatTask]).
         // 넷을 다 얹으면 말풍선 안에서 두 줄로 꺾여 띠가 높아졌다
         actions: const [
           ChatTaskAction.take,
@@ -79,8 +83,10 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
       );
     case ChatTaskStatus.assigned:
       final canAct = isAssignee || manager;
+      final mine = v != null && task.assigneeId != null && task.assigneeId == v.myId;
       return ChatTaskStripSpec(
-        label: '담당 ${task.assigneeName ?? ''}'.trim(),
+        label: mine ? '내가 맡음' : '담당 ${task.assigneeName ?? ''}'.trim(),
+        pill: ChatTaskPill.assigned,
         actions: [
           if (canAct) ChatTaskAction.complete,
           if (canAct) ChatTaskAction.assign,
@@ -98,6 +104,7 @@ ChatTaskStripSpec chatTaskStripSpec(ChatTask task, {ChatTaskViewer? viewer}) {
           if (isCompleter || isAssignee || manager) ChatTaskAction.reopen,
         ],
         done: true,
+        pill: ChatTaskPill.done,
       );
     case ChatTaskStatus.dismissed:
       return const ChatTaskStripSpec(label: '', actions: [], hidden: true);

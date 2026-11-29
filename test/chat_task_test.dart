@@ -131,7 +131,7 @@ void main() {
   group('업무 띠 상태 → 문구·단추', () {
     test('OPEN', () {
       final spec = chatTaskStripSpec(ChatTask.fromJson(_task('OPEN')));
-      expect(spec.label, '요양팀 업무');
+      expect(spec.label, '담당 대기');
       expect(spec.actions.take(2), [ChatTaskAction.take, ChatTaskAction.assign]);
       expect(spec.actions.take(2).map((a) => a.label), ['내가 할게요', '전달']);
     });
@@ -167,7 +167,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('요양팀 업무'), findsOneWidget);
+      expect(find.text('담당 대기'), findsOneWidget);
       await tester.tap(find.text('내가 할게요'));
       await tester.tap(find.text('전달'));
       expect(tapped, [ChatTaskAction.take, ChatTaskAction.assign]);

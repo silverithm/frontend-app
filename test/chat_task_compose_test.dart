@@ -62,12 +62,19 @@ void main() {
     });
   });
 
-  test('팀 없는 업무 띠 글은 그냥 "업무"', () {
-    expect(chatTaskStripSpec(const ChatTask(id: 1)).label, '업무');
-    expect(
-      chatTaskStripSpec(const ChatTask(id: 1, teams: ['요양팀'])).label,
-      '요양팀 업무',
+  test('알약은 팀 이름을 되풀이하지 않는다', () {
+    expect(chatTaskStripSpec(const ChatTask(id: 1, teams: ['요양팀'])).label, '담당 대기');
+    final mine = chatTaskStripSpec(
+      const ChatTask(
+        id: 1,
+        status: ChatTaskStatus.assigned,
+        assigneeId: '20',
+        assigneeName: '나',
+      ),
+      viewer: const ChatTaskViewer(myId: '20'),
     );
+    expect(mine.label, '내가 맡음');
+    expect(mine.pill, ChatTaskPill.assigned);
   });
 
   test('OutboxEntry는 asTask를 저장·복원·재전송 때 유지한다', () {
