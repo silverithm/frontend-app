@@ -178,7 +178,7 @@ class AttendanceWays {
 
   final bool qr;
 
-  /// 어르신 댁 출퇴근 — 켜져 있고 내가 송영 담당일 때만 true
+  /// 어르신 댁 출퇴근 — 기관이 켜 두면 누구에게나 true
   final bool home;
   final int? homeRadiusM;
 
@@ -282,7 +282,6 @@ class AttendanceRow {
     this.note,
     this.personId,
     this.admin = false,
-    this.transportStaff = false,
     this.checkInPlace,
     this.checkOutPlace,
     this.checkInElderName,
@@ -309,7 +308,6 @@ class AttendanceRow {
 
   /// 관리자 계정 줄(표에 "관리자" 태그)
   final bool admin;
-  final bool transportStaff;
   final String? checkInPlace;
   final String? checkOutPlace;
   final String? checkInElderName;
@@ -339,7 +337,6 @@ class AttendanceRow {
       note: _str(json['note']),
       personId: _str(json['personId']),
       admin: json['admin'] == true,
-      transportStaff: json['transportStaff'] == true,
       checkInPlace: _str(json['checkInPlace']),
       checkOutPlace: _str(json['checkOutPlace']),
       checkInElderName: _str(json['checkInElderName']),
@@ -422,7 +419,7 @@ class AttendanceDaily {
   }
 }
 
-// ── 어르신 댁 출퇴근 (송영 담당) ──
+// ── 어르신 댁 출퇴근 ──
 
 /// `home-check` 결과 코드 — 업무상 결과는 늘 HTTP 200
 enum HomeCheckCode {
@@ -433,6 +430,9 @@ enum HomeCheckCode {
   lowAccuracy,
   noHomes,
   notAllowed,
+
+  /// 센터 반경 안이라 어르신 댁 출퇴근 대신 QR로
+  atCenter,
 
   /// 서버가 새 코드를 더 내려도 앱이 죽지 않게
   unknown;
@@ -453,6 +453,8 @@ enum HomeCheckCode {
         return HomeCheckCode.noHomes;
       case 'NOT_ALLOWED':
         return HomeCheckCode.notAllowed;
+      case 'AT_CENTER':
+        return HomeCheckCode.atCenter;
       default:
         return HomeCheckCode.unknown;
     }

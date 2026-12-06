@@ -12,7 +12,8 @@ import 'home_check_sheets.dart';
 class HomeCheckFlow {
   const HomeCheckFlow._();
 
-  static Future<void> run(BuildContext context) async {
+  /// [onScan]은 '센터 안이에요' 결과에서 [QR 찍기]를 눌렀을 때 QR 스캔 화면을 여는 일.
+  static Future<void> run(BuildContext context, {VoidCallback? onScan}) async {
     final provider = context.read<AttendanceProvider>();
     var mode = QrCheckMode.auto;
     // 퇴근 확인·다시 누르기·등록 뒤 다시 찍기가 이어질 수 있어 반복문으로 푼다
@@ -20,7 +21,7 @@ class HomeCheckFlow {
       if (!context.mounted) return;
       final outcome = await _check(context, provider, mode);
       if (!context.mounted) return;
-      final next = await _show(context, provider, outcome);
+      final next = await _show(context, provider, outcome, onScan);
       if (next == null) return;
       mode = next;
     }
@@ -46,6 +47,7 @@ class HomeCheckFlow {
     BuildContext context,
     AttendanceProvider provider,
     HomeCheckOutcome outcome,
+    VoidCallback? onScan,
   ) async {
     switch (outcome) {
       case HomeCheckLocationFailed(:final failure):
@@ -74,6 +76,10 @@ class HomeCheckFlow {
           return registered ? QrCheckMode.auto : null;
         }
         if (choice == AttendanceSheetChoice.primary) {
+          if (result.code == HomeCheckCode.atCenter) {
+            onScan?.call();
+            return null;
+          }
           if (view.askCheckOut) return QrCheckMode.checkOut;
           if (view.canRetry) return QrCheckMode.auto;
         }

@@ -2671,7 +2671,7 @@ class ApiService {
     });
   }
 
-  /// 어르신 댁 근처에서 찍기(송영 담당) — mode는 AUTO | CHECK_OUT. 업무상 결과는 늘 200.
+  /// 어르신 댁 근처에서 찍기(모든 직원) — mode는 AUTO | CHECK_OUT. 업무상 결과는 늘 200.
   Future<Map<String, dynamic>> attendanceHomeCheck({
     required double latitude,
     required double longitude,
@@ -2693,7 +2693,7 @@ class ApiService {
     });
   }
 
-  /// 위치가 아직 없는 어르신 목록(송영 담당) — 서버는 배열로 주므로 {items: [...]}로 감싸 돌려준다.
+  /// 위치가 아직 없는 어르신 목록(모든 직원) — 서버는 배열로 주므로 {items: [...]}로 감싸 돌려준다.
   Future<Map<String, dynamic>> getUnregisteredHomes() async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/attendance/homes/unregistered');
@@ -2716,7 +2716,7 @@ class ApiService {
     });
   }
 
-  /// 지금 서 있는 곳을 이 어르신 댁 위치로 등록(송영 담당, 위치 없는 분만·정확도 50m 이하)
+  /// 지금 서 있는 곳을 이 어르신 댁 위치로 등록(위치 없는 분만·정확도 50m 이하)
   Future<Map<String, dynamic>> registerElderHome({
     required int elderlyId,
     required double latitude,

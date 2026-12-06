@@ -5,7 +5,6 @@ import 'package:frontend_app/providers/attendance_provider.dart';
 import 'package:frontend_app/services/api_service.dart';
 import 'package:frontend_app/services/attendance_location.dart';
 import 'package:frontend_app/utils/attendance_home.dart';
-import 'package:frontend_app/widgets/attendance/attendance_card_variant.dart';
 import 'package:frontend_app/widgets/attendance/attendance_home_card.dart';
 import 'package:provider/provider.dart';
 
@@ -141,14 +140,12 @@ void main() {
             'personId': 'admin_3',
             'name': '김도형',
             'admin': true,
-            'transportStaff': false,
             'checkInTime': '08:30',
             'checkInMethod': 'QR',
           },
           {
             'memberId': '12',
             'name': '이영희',
-            'transportStaff': true,
             'checkInTime': '08:12',
             'checkInMethod': 'HOME',
             'checkInPlace': '김순자 어르신 댁',
@@ -171,7 +168,6 @@ void main() {
       expect(d.rows[0].admin, isTrue);
       expect(d.rows[0].personId, 'admin_3');
       expect(d.rows[0].homePlaceLine, isNull);
-      expect(d.rows[1].transportStaff, isTrue);
       expect(d.rows[1].homePlaceLine, '어르신 댁 · 김순자');
       expect(d.rows[2].admin, isFalse);
       expect(d.rejected[0].isHome, isTrue);
@@ -249,7 +245,22 @@ void main() {
       );
     });
 
-    test('부정확·등록된 댁 없음·송영 담당 아님·모르는 코드', () {
+    test('센터 안 — QR 찍기 · 닫기, 등록 단추 없음', () {
+      final v = homeCheckResultView(
+        const HomeCheckResult(code: HomeCheckCode.atCenter),
+      );
+      expect(v.title, '센터 안이에요');
+      expect(v.message, '센터에서는 QR로 찍어 주세요.');
+      expect(v.primaryLabel, 'QR 찍기');
+      expect(v.cancelLabel, '닫기');
+      expect(v.extraLabel, isNull);
+      expect(
+        HomeCheckResult.fromJson({'result': 'AT_CENTER'}).code,
+        HomeCheckCode.atCenter,
+      );
+    });
+
+    test('부정확·등록된 댁 없음·꺼짐·모르는 코드', () {
       expect(
         homeCheckResultView(
           const HomeCheckResult(code: HomeCheckCode.lowAccuracy),
@@ -265,7 +276,7 @@ void main() {
         homeCheckResultView(
           const HomeCheckResult(code: HomeCheckCode.notAllowed),
         ).title,
-        '송영 담당만 쓸 수 있어요',
+        '지금은 쓸 수 없어요',
       );
       final u = homeCheckResultView(
         const HomeCheckResult(code: HomeCheckCode.unknown),
@@ -356,11 +367,11 @@ void main() {
       expect(api.registerCalls.single['elderlyId'], 31);
 
       api.registerFailWith = ApiException(
-        '이미 위치가 있어요. 바꾸려면 관리자에게 말씀해 주세요',
+        '센터 안에서는 어르신 댁으로 등록할 수 없어요',
         409,
       );
       final o = await p.registerHere(31) as HomeRegisterFailed;
-      expect(o.message, contains('이미 위치가 있어요'));
+      expect(o.message, contains('센터 안에서는'));
 
       final p2 = make(
         api,
@@ -397,7 +408,7 @@ void main() {
   });
 
   group('홈 칸', () {
-    testWidgets('송영 담당이 아니면 지금 칸 그대로 — 큰 QR 단추 하나', (tester) async {
+    testWidgets('어르신 댁 출퇴근이 꺼져 있으면 지금 칸 그대로 — 큰 QR 단추 하나', (tester) async {
       final api = FakeAttendanceApi()..meResponse = _me(home: false);
       await _load(
         tester,
@@ -413,23 +424,11 @@ void main() {
       expect(find.text('어르신 댁에서 출근하기'), findsNothing);
     });
 
-    testWidgets('A1 — 두 단추 나란히', (tester) async {
+    testWidgets('어르신 댁 먼저 + 글자 단추', (tester) async {
       final api = FakeAttendanceApi()..meResponse = _me();
       await _load(
         tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a1),
-        api,
-        FakeLocationReader(okFix()),
-      );
-      expect(find.text('QR 찍기'), findsOneWidget);
-      expect(find.text('어르신 댁에서'), findsOneWidget);
-    });
-
-    testWidgets('A2 — 어르신 댁 먼저 + 글자 단추', (tester) async {
-      final api = FakeAttendanceApi()..meResponse = _me();
-      await _load(
-        tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );
@@ -437,25 +436,7 @@ void main() {
       expect(find.text('센터에서는 QR로 찍기'), findsOneWidget);
     });
 
-    testWidgets('A3 — 한 단추 → 방식 고르기 시트 → 어르신 댁', (tester) async {
-      final api = FakeAttendanceApi()..meResponse = _me();
-      final loc = FakeLocationReader(okFix());
-      await _load(
-        tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a3),
-        api,
-        loc,
-      );
-      await tester.tap(find.text('출근하기'));
-      await tester.pumpAndSettle();
-      expect(find.text('센터에서 (QR 찍기)'), findsOneWidget);
-      await tester.tap(find.text('어르신 댁 근처에서'));
-      await tester.pumpAndSettle();
-      expect(api.homeCalls, hasLength(1));
-      expect(find.text('출근했어요'), findsOneWidget);
-    });
-
-    testWidgets('A2 — 출근: 위치 확인 중 → 결과 시트 → 확인, 칸이 출근 상태로', (tester) async {
+    testWidgets('출근: 위치 확인 중 → 결과 시트 → 확인, 칸이 출근 상태로', (tester) async {
       final api = FakeAttendanceApi()
         ..meResponse = _me()
         ..homeResponses = [
@@ -469,7 +450,7 @@ void main() {
         ];
       await _load(
         tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );
@@ -504,7 +485,7 @@ void main() {
         ];
       await _load(
         tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );
@@ -531,7 +512,7 @@ void main() {
         ];
       await _load(
         tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );
@@ -569,7 +550,7 @@ void main() {
         ];
       await _load(
         tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );
@@ -604,7 +585,7 @@ void main() {
         ];
       await _load(
         tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );
@@ -621,17 +602,38 @@ void main() {
       expect(api.homeCalls, hasLength(1));
     });
 
+    testWidgets('센터 안이에요 — QR 찍기를 누르면 QR 스캔 화면으로', (tester) async {
+      final api = FakeAttendanceApi()
+        ..meResponse = _me()
+        ..homeResponses = [
+          {'result': 'AT_CENTER'},
+        ];
+      await _load(
+        tester,
+        AttendanceHomeCard(
+          scannerScreenBuilder: (_) => const Scaffold(body: Text('스캐너 열림')),
+        ),
+        api,
+        FakeLocationReader(okFix()),
+      );
+      await tester.tap(find.byKey(const ValueKey('attendance-action-home')));
+      await tester.pumpAndSettle();
+      expect(find.text('센터 안이에요'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('attendance-sheet-extra')),
+        findsNothing,
+      );
+      await tester.tap(find.text('QR 찍기'));
+      await tester.pumpAndSettle();
+      expect(find.text('스캐너 열림'), findsOneWidget);
+    });
+
     testWidgets('위치 권한이 없으면 안내 시트', (tester) async {
       final api = FakeAttendanceApi()..meResponse = _me();
       final loc = FakeLocationReader(
         const LocationReadResult.failed(LocationFailure.deniedForever),
       );
-      await _load(
-        tester,
-        const AttendanceHomeCard(homeVariant: HomeCardVariant.a2),
-        api,
-        loc,
-      );
+      await _load(tester, const AttendanceHomeCard(), api, loc);
       await tester.tap(find.byKey(const ValueKey('attendance-action-home')));
       await tester.pumpAndSettle();
       expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
@@ -646,14 +648,10 @@ void main() {
         'counts': {'total': 15, 'checkedIn': 12, 'notYet': 3},
       };
 
-    Future<void> loadAdmin(
-      WidgetTester tester,
-      AdminCardVariant v,
-      FakeAttendanceApi api,
-    ) async {
+    Future<void> loadAdmin(WidgetTester tester, FakeAttendanceApi api) async {
       final p = await _load(
         tester,
-        AttendanceHomeCard(isAdmin: true, adminVariant: v),
+        const AttendanceHomeCard(isAdmin: true),
         api,
         FakeLocationReader(okFix()),
       );
@@ -661,26 +659,17 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('B1 — 직원과 같은 칸, 직원 줄 없음', (tester) async {
-      await loadAdmin(tester, AdminCardVariant.b1, adminApi());
-      expect(find.text('QR 찍고 출근하기'), findsOneWidget);
-      expect(find.byKey(const ValueKey('attendance-staff-line')), findsNothing);
-    });
-
-    testWidgets('B2 — 같은 칸 + "직원 출근 12 · 아직 3명"', (tester) async {
-      await loadAdmin(tester, AdminCardVariant.b2, adminApi());
+    testWidgets('관리자 — 같은 칸 + "직원 출근 12 · 아직 3명"', (tester) async {
+      await loadAdmin(tester, adminApi());
       expect(find.text('QR 찍고 출근하기'), findsOneWidget);
       expect(find.text('직원 출근 12 · 아직 3명'), findsOneWidget);
     });
 
-    testWidgets('B2 — 직원 현황을 못 받으면 보기 줄로', (tester) async {
+    testWidgets('관리자 — 직원 현황을 못 받으면 보기 줄로', (tester) async {
       final api = adminApi();
       await tester.pumpWidget(
         _app(
-          const AttendanceHomeCard(
-            isAdmin: true,
-            adminVariant: AdminCardVariant.b2,
-          ),
+          const AttendanceHomeCard(isAdmin: true),
           api: api,
           loc: FakeLocationReader(okFix()),
         ),
@@ -688,18 +677,11 @@ void main() {
       expect(find.text('직원 출퇴근 현황 보기'), findsOneWidget);
     });
 
-    testWidgets('B3 — 얇은 띠', (tester) async {
-      await loadAdmin(tester, AdminCardVariant.b3, adminApi());
-      expect(find.textContaining('아직 안 찍었어요'), findsOneWidget);
-      expect(find.text('QR 찍기'), findsOneWidget);
-      expect(find.text('QR 찍고 출근하기'), findsNothing);
-    });
-
     testWidgets('직원 계정은 관리자 줄을 보지 않는다', (tester) async {
       final api = FakeAttendanceApi()..meResponse = _me(home: false);
       await _load(
         tester,
-        const AttendanceHomeCard(adminVariant: AdminCardVariant.b2),
+        const AttendanceHomeCard(),
         api,
         FakeLocationReader(okFix()),
       );

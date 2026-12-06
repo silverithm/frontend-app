@@ -82,10 +82,18 @@ AttendanceResultView homeCheckResultView(HomeCheckResult r) {
         tone: AttendanceTone.warning,
         extraLabel: r.canRegister ? _registerLabel : null,
       );
+    case HomeCheckCode.atCenter:
+      return const AttendanceResultView(
+        title: '센터 안이에요',
+        message: '센터에서는 QR로 찍어 주세요.',
+        tone: AttendanceTone.neutral,
+        primaryLabel: 'QR 찍기',
+        cancelLabel: '닫기',
+      );
     case HomeCheckCode.notAllowed:
       return const AttendanceResultView(
-        title: '송영 담당만 쓸 수 있어요',
-        message: '관리자에게 송영 담당으로 넣어 달라고 말씀해 주세요.',
+        title: '지금은 쓸 수 없어요',
+        message: '어르신 댁 출퇴근이 꺼져 있어요. 관리자에게 물어봐 주세요.',
         tone: AttendanceTone.warning,
       );
     case HomeCheckCode.unknown:
