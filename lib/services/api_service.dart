@@ -2671,6 +2671,72 @@ class ApiService {
     });
   }
 
+  /// 어르신 댁 근처에서 찍기(송영 담당) — mode는 AUTO | CHECK_OUT. 업무상 결과는 늘 200.
+  Future<Map<String, dynamic>> attendanceHomeCheck({
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    required String mode,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/home-check');
+      return await http.post(
+        uri,
+        headers: await _getHeaders(),
+        body: json.encode({
+          'latitude': latitude,
+          'longitude': longitude,
+          'accuracyM': accuracyM,
+          'mode': mode,
+        }),
+      );
+    });
+  }
+
+  /// 위치가 아직 없는 어르신 목록(송영 담당) — 서버는 배열로 주므로 {items: [...]}로 감싸 돌려준다.
+  Future<Map<String, dynamic>> getUnregisteredHomes() async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/homes/unregistered');
+      final res = await http.get(uri, headers: await _getHeaders());
+      if (res.statusCode < 200 || res.statusCode >= 300) return res;
+      Object? decoded;
+      try {
+        decoded = json.decode(utf8.decode(res.bodyBytes));
+      } catch (_) {
+        decoded = null;
+      }
+      final items = decoded is List
+          ? decoded
+          : (decoded is Map ? decoded['items'] : null);
+      return http.Response.bytes(
+        utf8.encode(json.encode({'items': items is List ? items : []})),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+  }
+
+  /// 지금 서 있는 곳을 이 어르신 댁 위치로 등록(송영 담당, 위치 없는 분만·정확도 50m 이하)
+  Future<Map<String, dynamic>> registerElderHome({
+    required int elderlyId,
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/homes/$elderlyId/here');
+      return await http.post(
+        uri,
+        headers: await _getHeaders(),
+        body: json.encode({
+          'latitude': latitude,
+          'longitude': longitude,
+          'accuracyM': accuracyM,
+        }),
+      );
+    });
+  }
+
   /// 관리자 — 하루 출퇴근 현황(읽기 전용). date는 "YYYY-MM-DD"
   Future<Map<String, dynamic>> getAttendanceDaily(String date) async {
     return await _makeAuthenticatedRequest(() async {

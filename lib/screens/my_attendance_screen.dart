@@ -229,6 +229,13 @@ class _RecordTile extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (record.homePlaceLine != null)
+                  Text(
+                    record.homePlaceLine!,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppSemanticColors.textSecondary,
+                    ),
+                  ),
                 if (manual)
                   Text(
                     '관리자가 고친 기록이 있어요',

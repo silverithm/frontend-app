@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/attendance.dart';
+import '../../providers/attendance_provider.dart';
+import '../../utils/attendance_home.dart';
+import '../../utils/attendance_qr.dart';
+import 'attendance_result_sheet.dart';
+import 'home_check_sheets.dart';
+
+/// 어르신 댁 출퇴근 한 번의 흐름 — 위치 확인 중 → 결과 시트(→ 퇴근 확인·다시 누르기·댁 등록).
+class HomeCheckFlow {
+  const HomeCheckFlow._();
+
+  static Future<void> run(BuildContext context) async {
+    final provider = context.read<AttendanceProvider>();
+    var mode = QrCheckMode.auto;
+    // 퇴근 확인·다시 누르기·등록 뒤 다시 찍기가 이어질 수 있어 반복문으로 푼다
+    while (true) {
+      if (!context.mounted) return;
+      final outcome = await _check(context, provider, mode);
+      if (!context.mounted) return;
+      final next = await _show(context, provider, outcome);
+      if (next == null) return;
+      mode = next;
+    }
+  }
+
+  /// 위치 확인 중 시트를 띄운 채 서버에 묻고, 끝나면 닫는다.
+  static Future<HomeCheckOutcome> _check(
+    BuildContext context,
+    AttendanceProvider provider,
+    QrCheckMode mode,
+  ) async {
+    final nav = Navigator.of(context, rootNavigator: true);
+    HomeCheckingSheet.show(context);
+    try {
+      return await provider.submitHomeCheck(mode: mode);
+    } finally {
+      if (nav.mounted) nav.pop();
+    }
+  }
+
+  /// 결과를 보이고, 이어서 다시 찍어야 하면 그 모드를 돌려준다(끝이면 null).
+  static Future<QrCheckMode?> _show(
+    BuildContext context,
+    AttendanceProvider provider,
+    HomeCheckOutcome outcome,
+  ) async {
+    switch (outcome) {
+      case HomeCheckLocationFailed(:final failure):
+        final retry = await LocationPermissionSheet.show(
+          context,
+          failure: failure,
+          onOpenSettings: () => provider.location.openSettings(),
+        );
+        return retry == true ? QrCheckMode.auto : null;
+      case HomeCheckNetworkFailed(:final message):
+        await AttendanceResultSheet.show(
+          context,
+          AttendanceResultView(
+            title: '연결하지 못했어요',
+            message: message,
+            tone: AttendanceTone.error,
+          ),
+        );
+        return null;
+      case HomeCheckResponded(:final result):
+        final view = homeCheckResultView(result);
+        final choice = await AttendanceResultSheet.showChoice(context, view);
+        if (!context.mounted || choice == null) return null;
+        if (choice == AttendanceSheetChoice.extra) {
+          final registered = await register(context, provider);
+          return registered ? QrCheckMode.auto : null;
+        }
+        if (choice == AttendanceSheetChoice.primary) {
+          if (view.askCheckOut) return QrCheckMode.checkOut;
+          if (view.canRetry) return QrCheckMode.auto;
+        }
+        return null;
+    }
+  }
+
+  /// 위치 없는 어르신 고르기 → 확인 → 등록. 등록되면 true(곧바로 다시 찍는다).
+  static Future<bool> register(
+    BuildContext context,
+    AttendanceProvider provider,
+  ) async {
+    final elder = await HomeElderPickerSheet.show(
+      context,
+      load: provider.loadUnregisteredHomes,
+    );
+    if (elder == null || !context.mounted) return false;
+    final ok = await HomeRegisterConfirmSheet.show(context, elder: elder);
+    if (ok != true || !context.mounted) return false;
+
+    final nav = Navigator.of(context, rootNavigator: true);
+    HomeCheckingSheet.show(context, registering: true);
+    final HomeRegisterOutcome outcome;
+    try {
+      outcome = await provider.registerHere(elder.elderlyId);
+    } finally {
+      if (nav.mounted) nav.pop();
+    }
+    if (!context.mounted) return false;
+    switch (outcome) {
+      case HomeRegistered():
+        return true;
+      case HomeRegisterLocationFailed(:final failure):
+        await LocationPermissionSheet.show(
+          context,
+          failure: failure,
+          onOpenSettings: () => provider.location.openSettings(),
+        );
+        return false;
+      case HomeRegisterFailed(:final message):
+        await AttendanceResultSheet.show(
+          context,
+          AttendanceResultView(
+            title: '등록하지 못했어요',
+            message: message,
+            tone: AttendanceTone.error,
+          ),
+        );
+        return false;
+    }
+  }
+}

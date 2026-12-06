@@ -30,6 +30,16 @@ class FakeAttendanceApi implements ApiService {
     'records': [],
   };
   Object? failWith;
+
+  /// home-check 응답 — 차례로 꺼내 쓰고, 하나 남으면 그것을 되풀이한다
+  List<Map<String, dynamic>> homeResponses = [
+    {'result': 'CHECK_IN', 'time': '08:12'},
+  ];
+  List<Map<String, dynamic>> unregistered = [];
+  Map<String, dynamic> dailyResponse = {};
+  Object? registerFailWith;
+  final List<Map<String, dynamic>> homeCalls = [];
+  final List<Map<String, dynamic>> registerCalls = [];
   final List<Map<String, dynamic>> qrCalls = [];
   final List<String> meCalls = [];
 
@@ -50,6 +60,49 @@ class FakeAttendanceApi implements ApiService {
       'mode': mode,
     });
     return qrResponse;
+  }
+
+  @override
+  Future<Map<String, dynamic>> attendanceHomeCheck({
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    required String mode,
+  }) async {
+    if (failWith != null) throw failWith!;
+    homeCalls.add({
+      'latitude': latitude,
+      'longitude': longitude,
+      'accuracyM': accuracyM,
+      'mode': mode,
+    });
+    return homeResponses.length > 1
+        ? homeResponses.removeAt(0)
+        : homeResponses.first;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getUnregisteredHomes() async {
+    if (failWith != null) throw failWith!;
+    return {'items': unregistered};
+  }
+
+  @override
+  Future<Map<String, dynamic>> registerElderHome({
+    required int elderlyId,
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+  }) async {
+    if (registerFailWith != null) throw registerFailWith!;
+    registerCalls.add({'elderlyId': elderlyId, 'accuracyM': accuracyM});
+    return {'elderlyId': elderlyId};
+  }
+
+  @override
+  Future<Map<String, dynamic>> getAttendanceDaily(String date) async {
+    if (failWith != null) throw failWith!;
+    return dailyResponse;
   }
 
   @override

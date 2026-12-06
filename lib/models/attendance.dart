@@ -109,6 +109,8 @@ class AttendanceDay {
     this.checkOutTime,
     this.checkInMethod,
     this.checkOutMethod,
+    this.checkInPlace,
+    this.checkOutPlace,
   });
 
   /// "YYYY-MM-DD"
@@ -120,8 +122,17 @@ class AttendanceDay {
   final String? checkInMethod;
   final String? checkOutMethod;
 
+  /// HOME(어르신 댁)일 때만 오는 "김순자 어르신 댁" — 옛 서버는 안 준다
+  final String? checkInPlace;
+  final String? checkOutPlace;
+
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
+
+  /// 기록 줄 시간 밑에 붙일 "어르신 댁 · 김순자" (HOME이 아니면 null)
+  String? get homePlaceLine =>
+      homePlaceLabel(checkInMethod, checkInPlace) ??
+      homePlaceLabel(checkOutMethod, checkOutPlace);
 
   factory AttendanceDay.fromJson(Map<String, dynamic> json) {
     return AttendanceDay(
@@ -130,20 +141,70 @@ class AttendanceDay {
       checkOutTime: normalizeClock(json['checkOutTime']),
       checkInMethod: _str(json['checkInMethod']),
       checkOutMethod: _str(json['checkOutMethod']),
+      checkInPlace: _str(json['checkInPlace']),
+      checkOutPlace: _str(json['checkOutPlace']),
+    );
+  }
+}
+
+/// "김순자 어르신 댁" → "어르신 댁 · 김순자". HOME이 아니거나 장소가 없으면 null.
+String? homePlaceLabel(String? method, String? place) {
+  if (method != 'HOME') return null;
+  if (place == null) return '어르신 댁';
+  final m = RegExp(r'^(.+?)\s*어르신 댁$').firstMatch(place);
+  return '어르신 댁 · ${m != null ? m.group(1) : place}';
+}
+
+/// 오늘 출퇴근을 어떤 방식으로 쓸 수 있는지 — `/me`의 ways. 옛 서버는 안 주므로 기본은 QR만.
+class AttendanceWays {
+  const AttendanceWays({
+    this.qr = true,
+    this.home = false,
+    this.homeRadiusM,
+    this.homeRegister = false,
+  });
+
+  final bool qr;
+
+  /// 어르신 댁 출퇴근 — 켜져 있고 내가 송영 담당일 때만 true
+  final bool home;
+  final int? homeRadiusM;
+
+  /// 댁 앞에서 위치 등록을 해도 되는지
+  final bool homeRegister;
+
+  factory AttendanceWays.fromJson(Object? raw) {
+    if (raw is! Map) return const AttendanceWays();
+    return AttendanceWays(
+      qr: raw['qr'] != false,
+      home: raw['home'] == true,
+      homeRadiusM: _int(raw['homeRadiusM']),
+      homeRegister: raw['home'] == true && raw['homeRegister'] == true,
     );
   }
 }
 
 class MyAttendance {
-  const MyAttendance({required this.today, required this.records});
+  const MyAttendance({
+    required this.today,
+    required this.records,
+    this.ways = const AttendanceWays(),
+    this.admin = false,
+  });
 
   final AttendanceDay? today;
   final List<AttendanceDay> records;
+  final AttendanceWays ways;
+
+  /// 관리자 계정이 부른 응답인지
+  final bool admin;
 
   factory MyAttendance.fromJson(Map<String, dynamic> json) {
     final today = json['today'];
     final records = json['records'];
     return MyAttendance(
+      ways: AttendanceWays.fromJson(json['ways']),
+      admin: json['admin'] == true,
       today: today is Map ? AttendanceDay.fromJson(Map.from(today)) : null,
       records: records is List
           ? [
@@ -207,6 +268,11 @@ class AttendanceRow {
     this.checkOutDistanceM,
     this.vacation,
     this.note,
+    this.personId,
+    this.admin = false,
+    this.transportStaff = false,
+    this.checkInPlace,
+    this.checkOutPlace,
   });
 
   final String memberId;
@@ -224,8 +290,22 @@ class AttendanceRow {
   final String? vacation;
   final String? note;
 
+  /// 직원 "12" · 관리자 "admin_3" — 옛 서버는 안 준다
+  final String? personId;
+
+  /// 관리자 계정 줄(표에 "관리자" 태그)
+  final bool admin;
+  final bool transportStaff;
+  final String? checkInPlace;
+  final String? checkOutPlace;
+
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
+
+  /// 이 줄의 어르신 댁 표시("어르신 댁 · 김순자") — HOME이 아니면 null
+  String? get homePlaceLine =>
+      homePlaceLabel(checkInMethod, checkInPlace) ??
+      homePlaceLabel(checkOutMethod, checkOutPlace);
 
   factory AttendanceRow.fromJson(Map<String, dynamic> json) {
     return AttendanceRow(
@@ -241,6 +321,11 @@ class AttendanceRow {
       checkOutDistanceM: _int(json['checkOutDistanceM']),
       vacation: _str(json['vacation']),
       note: _str(json['note']),
+      personId: _str(json['personId']),
+      admin: json['admin'] == true,
+      transportStaff: json['transportStaff'] == true,
+      checkInPlace: _str(json['checkInPlace']),
+      checkOutPlace: _str(json['checkOutPlace']),
     );
   }
 }
@@ -251,6 +336,8 @@ class RejectedScan {
     required this.time,
     required this.code,
     this.distanceM,
+    this.method,
+    this.place,
   });
 
   final String memberName;
@@ -258,12 +345,20 @@ class RejectedScan {
   final QrCheckCode code;
   final int? distanceM;
 
+  /// QR | HOME — 옛 서버는 안 준다(QR로 본다)
+  final String? method;
+  final String? place;
+
+  bool get isHome => method == 'HOME';
+
   factory RejectedScan.fromJson(Map<String, dynamic> json) {
     return RejectedScan(
       memberName: _str(json['memberName']) ?? '',
       time: normalizeClock(json['time']),
       code: QrCheckCode.parse(_str(json['result'])),
       distanceM: _int(json['distanceM']),
+      method: _str(json['method']),
+      place: _str(json['place']),
     );
   }
 }
@@ -303,5 +398,105 @@ class AttendanceDaily {
             ]
           : const [],
     );
+  }
+}
+
+// ── 어르신 댁 출퇴근 (송영 담당) ──
+
+/// `home-check` 결과 코드 — 업무상 결과는 늘 HTTP 200
+enum HomeCheckCode {
+  checkIn,
+  needConfirmCheckOut,
+  checkOut,
+  outOfRange,
+  lowAccuracy,
+  noHomes,
+  notAllowed,
+
+  /// 서버가 새 코드를 더 내려도 앱이 죽지 않게
+  unknown;
+
+  static HomeCheckCode parse(String? raw) {
+    switch (raw) {
+      case 'CHECK_IN':
+        return HomeCheckCode.checkIn;
+      case 'NEED_CONFIRM_CHECK_OUT':
+        return HomeCheckCode.needConfirmCheckOut;
+      case 'CHECK_OUT':
+        return HomeCheckCode.checkOut;
+      case 'OUT_OF_RANGE':
+        return HomeCheckCode.outOfRange;
+      case 'LOW_ACCURACY':
+        return HomeCheckCode.lowAccuracy;
+      case 'NO_HOMES':
+        return HomeCheckCode.noHomes;
+      case 'NOT_ALLOWED':
+        return HomeCheckCode.notAllowed;
+      default:
+        return HomeCheckCode.unknown;
+    }
+  }
+}
+
+class HomeCheckResult {
+  const HomeCheckResult({
+    required this.code,
+    this.time,
+    this.distanceM,
+    this.radiusM,
+    this.elderlyId,
+    this.elderName,
+    this.place,
+    this.checkInTime,
+    this.checkOutTime,
+    this.canRegister = false,
+  });
+
+  final HomeCheckCode code;
+  final String? time;
+  final int? distanceM;
+  final int? radiusM;
+  final int? elderlyId;
+  final String? elderName;
+  final String? place;
+  final String? checkInTime;
+  final String? checkOutTime;
+
+  /// 위치 없는 어르신이 있어 "여기를 어르신 댁으로 등록"을 보일 수 있다
+  final bool canRegister;
+
+  factory HomeCheckResult.fromJson(Map<String, dynamic> json) {
+    return HomeCheckResult(
+      code: HomeCheckCode.parse(_str(json['result'])),
+      time: normalizeClock(json['time']),
+      distanceM: _int(json['distanceM']),
+      radiusM: _int(json['radiusM']),
+      elderlyId: _int(json['elderlyId']),
+      elderName: _str(json['elderName']),
+      place: _str(json['place']),
+      checkInTime: normalizeClock(json['checkInTime']),
+      checkOutTime: normalizeClock(json['checkOutTime']),
+      canRegister: json['canRegister'] == true,
+    );
+  }
+}
+
+/// 위치가 아직 없는 어르신 — 댁 등록 목록
+class UnregisteredElder {
+  const UnregisteredElder({required this.elderlyId, required this.name});
+
+  final int elderlyId;
+  final String name;
+
+  static List<UnregisteredElder> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final r in raw)
+        if (r is Map && _int(r['elderlyId']) != null)
+          UnregisteredElder(
+            elderlyId: _int(r['elderlyId'])!,
+            name: _str(r['name']) ?? '',
+          ),
+    ];
   }
 }

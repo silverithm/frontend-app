@@ -97,9 +97,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         // 업무진행도 칸 — 기관 전체가 같은 목록을 본다
         context.read<WorkTaskProvider>().load(),
-        // 직원만 — QR 출퇴근 칸의 오늘 상태(실패해도 홈은 그대로)
-        if (!AdminUtils.isAdmin(user))
-          context.read<AttendanceProvider>().loadToday(),
+        // 출퇴근 칸의 오늘 상태 — 관리자도 본다(12/6). 실패해도 홈은 그대로
+        context.read<AttendanceProvider>().loadToday(),
+        if (AdminUtils.isAdmin(user))
+          context.read<AttendanceProvider>().loadStaffCounts(),
       ];
 
       if (isAdmin) {
@@ -510,14 +511,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         // 홈은 네 칸 — 공지사항(2건) · 전자결재(2건) · 업무진행도(3건) · 오늘(일정+휴무자).
                         // 빠른작업·지표·커뮤니티 배너는 각 탭으로 걷어냈다 (2026-08 개편).
                         // 업무진행도는 원장 요청(2026-10-22)으로 웹 대시보드 오른쪽 패널과 같이 늘 보이게 했다.
-                        // QR 출퇴근(2026-11-28) — 직원 홈 맨 위. 관리자는 메뉴에서 오늘 현황을 본다.
-                        if (!AdminUtils.isAdmin(user)) ...[
-                          const AppListEntranceItem(
-                            index: 0,
-                            child: AttendanceHomeCard(),
+                        // QR·어르신 댁 출퇴근 — 홈 맨 위. 관리자도 같은 칸을 본다(2026-12-06).
+                        AppListEntranceItem(
+                          index: 0,
+                          child: AttendanceHomeCard(
+                            isAdmin: AdminUtils.isAdmin(user),
                           ),
-                          const SizedBox(height: AppSpacing.cardGap),
-                        ],
+                        ),
+                        const SizedBox(height: AppSpacing.cardGap),
                         AppListEntranceItem(
                           index: 0,
                           child: _SectionCard(

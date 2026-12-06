@@ -8,6 +8,7 @@ import '../theme/app_typography.dart';
 import '../utils/attendance_qr.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/common/app_empty_state.dart';
+import '../widgets/common/app_tag.dart';
 import '../widgets/common/carev_app_bar.dart';
 import '../widgets/seed/seed_button.dart';
 
@@ -247,12 +248,24 @@ class _PersonRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    row.name,
-                    style: AppTypography.bodyLarge.copyWith(
-                      color: AppSemanticColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          row.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyLarge.copyWith(
+                            color: AppSemanticColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (row.admin) ...[
+                        const SizedBox(width: AppSpacing.space1_5),
+                        const AppTag(label: '관리자'),
+                      ],
+                    ],
                   ),
                   if (sub.isNotEmpty)
                     Text(
@@ -282,6 +295,13 @@ class _PersonRow extends StatelessWidget {
                       color: AppSemanticColors.textSecondary,
                     ),
                   ),
+                if (row.homePlaceLine != null)
+                  Text(
+                    row.homePlaceLine!,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppSemanticColors.textSecondary,
+                    ),
+                  ),
               ],
             ),
           ],
@@ -289,6 +309,14 @@ class _PersonRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "어르신 댁 · 김순자 댁에서 320m"
+String _homeRejectReason(RejectedScan scan) {
+  final who = homePlaceLabel('HOME', scan.place)?.replaceFirst('어르신 댁 · ', '');
+  final d = scan.distanceM == null ? '' : ' ${distanceLabel(scan.distanceM!)}';
+  if (who == null || who == '어르신 댁') return '어르신 댁 · 댁에서$d';
+  return '어르신 댁 · $who 댁에서$d';
 }
 
 class _RejectedRow extends StatelessWidget {
@@ -299,6 +327,7 @@ class _RejectedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reason = switch (scan.code) {
+      QrCheckCode.outOfRange when scan.isHome => _homeRejectReason(scan),
       QrCheckCode.outOfRange =>
         scan.distanceM == null
             ? '센터 밖'
@@ -318,6 +347,7 @@ class _RejectedRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
+              flex: 1,
               child: Text(
                 scan.memberName,
                 style: AppTypography.bodyMedium.copyWith(
@@ -325,10 +355,14 @@ class _RejectedRow extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              '${clockLabel(scan.time)} · $reason',
-              style: AppTypography.bodySmall.copyWith(
-                color: AppSemanticColors.statusErrorText,
+            Flexible(
+              flex: 2,
+              child: Text(
+                '${clockLabel(scan.time)} · $reason',
+                textAlign: TextAlign.end,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppSemanticColors.statusErrorText,
+                ),
               ),
             ),
           ],

@@ -38,6 +38,8 @@ class AttendanceResultView {
     this.primaryLabel = '확인',
     this.askCheckOut = false,
     this.canRetry = false,
+    this.cancelLabel,
+    this.extraLabel,
   });
 
   final String title;
@@ -53,6 +55,12 @@ class AttendanceResultView {
 
   /// 위치·정확도 문제라 자리를 옮겨 다시 찍어 볼 만한 결과
   final bool canRetry;
+
+  /// 취소 단추 글자(없으면 askCheckOut '아니요' · 그 밖 '닫기')
+  final String? cancelLabel;
+
+  /// 주 단추 아래 글자 단추(어르신 댁 등록) — 있으면 눌렀을 때 시트가 extra로 닫힌다
+  final String? extraLabel;
 }
 
 /// "09:02" → "오전 9:02"

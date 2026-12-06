@@ -8,6 +8,9 @@ import '../../utils/attendance_qr.dart';
 import '../common/app_sheet_frame.dart';
 import '../seed/seed_button.dart';
 
+/// 결과 시트를 닫은 단추 — 주 단추 · 보조(어르신 댁 등록) · 닫기·취소
+enum AttendanceSheetChoice { primary, extra, dismiss }
+
 /// 결과 시트 — [AttendanceResultView] 하나를 그대로 그린다.
 /// 돌려주는 값: true = 주 단추(확인·퇴근으로 기록·다시 찍기), false/null = 닫기.
 class AttendanceResultSheet extends StatelessWidget {
@@ -15,8 +18,23 @@ class AttendanceResultSheet extends StatelessWidget {
 
   final AttendanceResultView view;
 
-  static Future<bool?> show(BuildContext context, AttendanceResultView view) {
-    return showAppSheet<bool>(
+  static Future<bool?> show(
+    BuildContext context,
+    AttendanceResultView view,
+  ) async {
+    final r = await showAppSheet<AttendanceSheetChoice>(
+      context,
+      builder: (_) => AttendanceResultSheet(view: view),
+    );
+    return r == null ? null : r == AttendanceSheetChoice.primary;
+  }
+
+  /// 보조 단추(extraLabel)가 있는 시트 — 어느 단추로 닫혔는지 그대로 돌려준다(바깥을 눌러 닫으면 null).
+  static Future<AttendanceSheetChoice?> showChoice(
+    BuildContext context,
+    AttendanceResultView view,
+  ) {
+    return showAppSheet<AttendanceSheetChoice>(
       context,
       builder: (_) => AttendanceResultSheet(view: view),
     );
@@ -58,7 +76,8 @@ class AttendanceResultSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = _look;
-    final needsCancel = view.askCheckOut || view.canRetry;
+    final needsCancel =
+        view.askCheckOut || view.canRetry || view.cancelLabel != null;
     return AppSheetFrame(
       children: [
         Align(
@@ -106,18 +125,32 @@ class AttendanceResultSheet extends StatelessWidget {
         AppSheetActions(
           cancel: needsCancel
               ? SeedButton(
-                  label: view.askCheckOut ? '아니요' : '닫기',
+                  label: view.cancelLabel ?? (view.askCheckOut ? '아니요' : '닫기'),
                   variant: SeedButtonVariant.neutralWeak,
                   size: SeedButtonSize.large,
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () =>
+                      Navigator.of(context).pop(AttendanceSheetChoice.dismiss),
                 )
               : null,
           confirm: SeedButton(
             label: view.primaryLabel,
             size: SeedButtonSize.large,
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () =>
+                Navigator.of(context).pop(AttendanceSheetChoice.primary),
           ),
         ),
+        if (view.extraLabel != null) ...[
+          const SizedBox(height: AppSpacing.space2),
+          SeedButton(
+            key: const ValueKey('attendance-sheet-extra'),
+            label: view.extraLabel!,
+            variant: SeedButtonVariant.brandGhost,
+            size: SeedButtonSize.large,
+            prefixIcon: Icons.add_location_alt_outlined,
+            onPressed: () =>
+                Navigator.of(context).pop(AttendanceSheetChoice.extra),
+          ),
+        ],
       ],
     );
   }
