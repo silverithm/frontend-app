@@ -59,6 +59,7 @@ void main() {
           'checkInTime': '08:12:30',
           'checkInMethod': 'HOME',
           'checkInPlace': '김순자 어르신 댁',
+          'checkInElderName': '김순자',
         },
         'records': [
           {'date': '2026-12-04', 'checkInTime': '08:50', 'checkInMethod': 'QR'},
@@ -91,6 +92,10 @@ void main() {
     test('homeRegister는 home이 꺼져 있으면 false', () {
       final w = AttendanceWays.fromJson({'home': false, 'homeRegister': true});
       expect(w.homeRegister, isFalse);
+    });
+
+    test('이름 칸이 있으면 문자열을 자르지 않고 그 이름으로', () {
+      expect(homePlaceLabel('HOME', '김 어르신 댁 별관', '김순자'), '어르신 댁 · 김순자');
     });
 
     test('HOME인데 장소가 없으면 "어르신 댁"만', () {
@@ -158,6 +163,7 @@ void main() {
             'distanceM': 320,
             'method': 'HOME',
             'place': '김순자 어르신 댁',
+            'elderName': '김순자',
           },
           {'memberName': '박지훈', 'time': '08:50', 'result': 'OUT_OF_RANGE'},
         ],

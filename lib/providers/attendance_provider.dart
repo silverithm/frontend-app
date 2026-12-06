@@ -291,6 +291,7 @@ class AttendanceProvider extends ChangeNotifier {
         checkInTime: r.checkInTime ?? r.time,
         checkInMethod: 'HOME',
         checkInPlace: r.place,
+        checkInElderName: r.elderName,
       );
     } else if (r.code == HomeCheckCode.checkOut) {
       _today = AttendanceDay(
@@ -298,9 +299,11 @@ class AttendanceProvider extends ChangeNotifier {
         checkInTime: r.checkInTime ?? prev?.checkInTime,
         checkInMethod: prev?.checkInMethod ?? 'HOME',
         checkInPlace: prev?.checkInPlace,
+        checkInElderName: prev?.checkInElderName,
         checkOutTime: r.checkOutTime ?? r.time,
         checkOutMethod: 'HOME',
         checkOutPlace: r.place,
+        checkOutElderName: r.elderName,
       );
     } else {
       return;

@@ -111,6 +111,8 @@ class AttendanceDay {
     this.checkOutMethod,
     this.checkInPlace,
     this.checkOutPlace,
+    this.checkInElderName,
+    this.checkOutElderName,
   });
 
   /// "YYYY-MM-DD"
@@ -126,13 +128,17 @@ class AttendanceDay {
   final String? checkInPlace;
   final String? checkOutPlace;
 
+  /// 어르신 이름만("김순자")
+  final String? checkInElderName;
+  final String? checkOutElderName;
+
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
 
   /// 기록 줄 시간 밑에 붙일 "어르신 댁 · 김순자" (HOME이 아니면 null)
   String? get homePlaceLine =>
-      homePlaceLabel(checkInMethod, checkInPlace) ??
-      homePlaceLabel(checkOutMethod, checkOutPlace);
+      homePlaceLabel(checkInMethod, checkInPlace, checkInElderName) ??
+      homePlaceLabel(checkOutMethod, checkOutPlace, checkOutElderName);
 
   factory AttendanceDay.fromJson(Map<String, dynamic> json) {
     return AttendanceDay(
@@ -143,16 +149,22 @@ class AttendanceDay {
       checkOutMethod: _str(json['checkOutMethod']),
       checkInPlace: _str(json['checkInPlace']),
       checkOutPlace: _str(json['checkOutPlace']),
+      checkInElderName: _str(json['checkInElderName']),
+      checkOutElderName: _str(json['checkOutElderName']),
     );
   }
 }
 
-/// "김순자 어르신 댁" → "어르신 댁 · 김순자". HOME이 아니거나 장소가 없으면 null.
-String? homePlaceLabel(String? method, String? place) {
+/// "어르신 댁 · 김순자" — 서버가 주는 이름(elderName)으로 만든다. HOME이 아니면 null, 이름이 없으면 "어르신 댁".
+/// 옛 서버(이름 칸 없음)는 place "김순자 어르신 댁"에서 꼬리만 떼어 쓴다.
+String? homePlaceLabel(String? method, String? place, [String? elderName]) {
   if (method != 'HOME') return null;
-  if (place == null) return '어르신 댁';
-  final m = RegExp(r'^(.+?)\s*어르신 댁$').firstMatch(place);
-  return '어르신 댁 · ${m != null ? m.group(1) : place}';
+  var name = elderName;
+  if (name == null && place != null) {
+    final m = RegExp(r'^(.+?)\s*어르신 댁$').firstMatch(place);
+    name = m != null ? m.group(1) : place;
+  }
+  return name == null ? '어르신 댁' : '어르신 댁 · $name';
 }
 
 /// 오늘 출퇴근을 어떤 방식으로 쓸 수 있는지 — `/me`의 ways. 옛 서버는 안 주므로 기본은 QR만.
@@ -273,6 +285,8 @@ class AttendanceRow {
     this.transportStaff = false,
     this.checkInPlace,
     this.checkOutPlace,
+    this.checkInElderName,
+    this.checkOutElderName,
   });
 
   final String memberId;
@@ -298,14 +312,16 @@ class AttendanceRow {
   final bool transportStaff;
   final String? checkInPlace;
   final String? checkOutPlace;
+  final String? checkInElderName;
+  final String? checkOutElderName;
 
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
 
   /// 이 줄의 어르신 댁 표시("어르신 댁 · 김순자") — HOME이 아니면 null
   String? get homePlaceLine =>
-      homePlaceLabel(checkInMethod, checkInPlace) ??
-      homePlaceLabel(checkOutMethod, checkOutPlace);
+      homePlaceLabel(checkInMethod, checkInPlace, checkInElderName) ??
+      homePlaceLabel(checkOutMethod, checkOutPlace, checkOutElderName);
 
   factory AttendanceRow.fromJson(Map<String, dynamic> json) {
     return AttendanceRow(
@@ -326,6 +342,8 @@ class AttendanceRow {
       transportStaff: json['transportStaff'] == true,
       checkInPlace: _str(json['checkInPlace']),
       checkOutPlace: _str(json['checkOutPlace']),
+      checkInElderName: _str(json['checkInElderName']),
+      checkOutElderName: _str(json['checkOutElderName']),
     );
   }
 }
@@ -338,6 +356,7 @@ class RejectedScan {
     this.distanceM,
     this.method,
     this.place,
+    this.elderName,
   });
 
   final String memberName;
@@ -348,6 +367,7 @@ class RejectedScan {
   /// QR | HOME — 옛 서버는 안 준다(QR로 본다)
   final String? method;
   final String? place;
+  final String? elderName;
 
   bool get isHome => method == 'HOME';
 
@@ -359,6 +379,7 @@ class RejectedScan {
       distanceM: _int(json['distanceM']),
       method: _str(json['method']),
       place: _str(json['place']),
+      elderName: _str(json['elderName']),
     );
   }
 }

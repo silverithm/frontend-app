@@ -311,12 +311,12 @@ class _PersonRow extends StatelessWidget {
   }
 }
 
-/// "어르신 댁 · 김순자 댁에서 320m"
+/// "어르신 댁 · 김순자 댁에서 320m" — 이름은 서버의 elderName으로 만든다
 String _homeRejectReason(RejectedScan scan) {
-  final who = homePlaceLabel('HOME', scan.place)?.replaceFirst('어르신 댁 · ', '');
+  final label = homePlaceLabel('HOME', scan.place, scan.elderName)!;
   final d = scan.distanceM == null ? '' : ' ${distanceLabel(scan.distanceM!)}';
-  if (who == null || who == '어르신 댁') return '어르신 댁 · 댁에서$d';
-  return '어르신 댁 · $who 댁에서$d';
+  final isNamed = label != '어르신 댁';
+  return isNamed ? '$label 댁에서$d' : '어르신 댁 · 댁에서$d';
 }
 
 class _RejectedRow extends StatelessWidget {
