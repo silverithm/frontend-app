@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/approval.dart';
+import '../../models/approval_flow.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -36,51 +37,88 @@ class ApprovalLineStepper extends StatelessWidget {
     final firstPending = ordered.indexWhere((s) => s.status == 'PENDING');
     final anyRejected = ordered.any((s) => s.status == 'REJECTED');
 
-    final nodes = <_Node>[
-      _Node(
-        role: '기안',
-        name: requesterName,
-        note: _date(requestedAt),
-        state: _StepState.done,
-        number: 1,
-        personId: requesterId,
-      ),
-      for (var i = 0; i < ordered.length; i++)
-        _Node(
-          role: ordered[i].roleLabel == 'FINAL' ? '결재' : '검토',
-          name: ordered[i].approverName,
-          note: _noteFor(
-            ordered[i],
-            isCurrent: !anyRejected && i == firstPending,
-          ),
-          state: _stateFor(
-            ordered[i],
-            isCurrent: !anyRejected && i == firstPending,
-          ),
-          number: i + 2,
-          personId: ordered[i].approverId,
-          personType: ordered[i].approverType,
-        ),
+    final requester = _Node(
+      role: '기안',
+      name: requesterName,
+      note: _date(requestedAt),
+      state: _StepState.done,
+      number: 1,
+      personId: requesterId,
+    );
+    _Node nodeOf(ApprovalStepModel step, int index) {
+      final current = !anyRejected && _isOpen(ordered, step, firstPending);
+      final delegated = step.isDelegated;
+      return _Node(
+        role: step.roleText,
+        // 대결로 처리됐으면 실제 처리한 사람 이름을 보인다
+        name: delegated ? step.processedByName! : step.approverName,
+        note: _noteFor(step, isCurrent: current),
+        state: _stateFor(step, isCurrent: current),
+        number: index + 2,
+        personId: delegated ? null : step.approverId,
+        personType: delegated ? null : step.approverType,
+        sub: delegated ? '${step.delegatedFromName}님 대결' : null,
+      );
+    }
+
+    // 같은 묶음(병렬)은 한 칸에 세로로 쌓고, 나머지는 한 칸에 한 명
+    final columns = <List<_Node>>[
+      [requester],
     ];
+    int? lastGroup;
+    for (var i = 0; i < ordered.length; i++) {
+      final g = ordered[i].parallelGroup;
+      final node = nodeOf(ordered[i], i);
+      if (g != null && g == lastGroup) {
+        columns.last.add(node);
+      } else {
+        columns.add([node]);
+      }
+      lastGroup = g;
+    }
+    final flat = [for (final c in columns) ...c];
 
     return Semantics(
       label:
-          '결재 단계 ${nodes.map((n) => '${n.role} ${n.name} ${n.semantic}').join(', ')}',
+          '결재 단계 ${flat.map((n) => '${n.role} ${n.name}${n.sub != null ? ' ${n.sub}' : ''} ${n.semantic}').join(', ')}',
       excludeSemantics: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < nodes.length; i++)
+          for (var i = 0; i < columns.length; i++)
             Expanded(
-              child: _StepColumn(
-                node: nodes[i],
-                lineLeft: i == 0 ? null : nodes[i].reached,
-                lineRight: i == nodes.length - 1 ? null : nodes[i + 1].reached,
+              child: Column(
+                children: [
+                  for (var k = 0; k < columns[i].length; k++) ...[
+                    if (k > 0) const SizedBox(height: AppSpacing.space2),
+                    // 이어지는 선은 묶음의 첫 사람 줄에만 — 아래 사람 줄은 허공으로 뻗지 않게
+                    _StepColumn(
+                      node: columns[i][k],
+                      lineLeft: (i == 0 || k > 0) ? null : columns[i][k].reached,
+                      lineRight: (i == columns.length - 1 || k > 0)
+                          ? null
+                          : columns[i + 1].any((n) => n.reached),
+                    ),
+                  ],
+                ],
               ),
             ),
         ],
       ),
     );
+  }
+
+  /// 지금 열려 있는 단계인가 — 순차는 첫 대기 하나, 병렬은 그 묶음의 대기 단계 모두
+  static bool _isOpen(
+    List<ApprovalStepModel> ordered,
+    ApprovalStepModel step,
+    int firstPending,
+  ) {
+    if (firstPending < 0 || step.status != 'PENDING') return false;
+    final first = ordered[firstPending];
+    if (identical(step, first)) return true;
+    final g = first.parallelGroup;
+    return g != null && step.parallelGroup == g;
   }
 
   static String _date(DateTime d) => '${d.month}/${d.day}';
@@ -101,11 +139,14 @@ class ApprovalLineStepper extends StatelessWidget {
   static String _noteFor(ApprovalStepModel s, {required bool isCurrent}) {
     switch (s.status) {
       case 'APPROVED':
-        return s.processedAt != null ? _date(s.processedAt!) : '승인';
+        final d = s.processedAt != null
+            ? _date(s.processedAt!)
+            : (s.isAgree ? '합의' : '승인');
+        return d;
       case 'REJECTED':
         return '반려';
       case 'SKIPPED':
-        return '건너뜀';
+        return skippedByForceText;
       default:
         return isCurrent ? '지금 차례' : '대기';
     }
@@ -123,6 +164,9 @@ class _Node {
   final String? personId;
   final String? personType;
 
+  /// 이름 아래 작은 줄 — 대결이면 '○○○님 대결'
+  final String? sub;
+
   const _Node({
     required this.role,
     required this.name,
@@ -131,6 +175,7 @@ class _Node {
     required this.number,
     this.personId,
     this.personType,
+    this.sub,
   });
 
   /// 이 단계까지 결재가 닿았는지 — 앞 선을 틸로 칠한다.
@@ -148,7 +193,7 @@ class _Node {
       case _StepState.rejected:
         return '반려';
       case _StepState.skipped:
-        return '건너뜀';
+        return skippedByForceText;
     }
   }
 }
@@ -278,10 +323,20 @@ class _StepColumn extends StatelessWidget {
             color: AppSemanticColors.textSecondary,
           ),
         ),
+        if (node.sub != null)
+          Text(
+            node.sub!,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppSemanticColors.textTertiary,
+            ),
+          ),
         Text(
           node.note,
           textAlign: TextAlign.center,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppTypography.labelStrong.copyWith(color: noteColor),
         ),

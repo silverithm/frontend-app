@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/approval.dart';
+import '../../models/approval_flow.dart';
 import '../../utils/approval_orphan_fields.dart';
 import '../../utils/form_field_width.dart';
 import '../../theme/app_colors.dart';
@@ -320,7 +321,10 @@ class OfficialDocumentView extends StatelessWidget {
       for (final step in approval.approvalLine) {
         boxes.add(_ApprovalBox(
           label: step.roleText,
-          name: step.approverName,
+          group: step.parallelGroup,
+          delegatedFrom: step.isDelegated ? step.delegatedFromName : null,
+          // 대결이면 실제 처리한 사람 이름으로 날인한다
+          name: step.isDelegated ? step.processedByName! : step.approverName,
           signatureUrl: step.signatureUrl,
           state: step.isApproved
               ? _BoxState.approved
@@ -346,6 +350,21 @@ class OfficialDocumentView extends StatelessWidget {
       ));
     }
 
+    // 같은 묶음(병렬)은 한 칸에 세로로 쌓는다
+    final columns = <List<_ApprovalBox>>[];
+    int? lastGroup;
+    for (final b in boxes) {
+      if (b.group != null && b.group == lastGroup) {
+        columns.last.add(b);
+      } else {
+        columns.add([b]);
+      }
+      lastGroup = b.group;
+    }
+    // 병렬 묶음이 있으면 가장 많이 쌓인 칸에 맞춰 모든 칸의 서명 높이를 같게 한다
+    final stack = columns.fold<int>(1, (m, c) => c.length > m ? c.length : m);
+    final signHeight = 52.0 * stack;
+
     // 웹: 칸 72px, 헤더 24px, 서명 칸 52px, 글자 11px
     return Table(
       defaultColumnWidth: const FixedColumnWidth(72),
@@ -353,18 +372,42 @@ class OfficialDocumentView extends StatelessWidget {
       children: [
         TableRow(
           decoration: const BoxDecoration(color: Color(0xFFF3F4F6)), // Tailwind gray-100
-          children: boxes
-              .map((b) => Container(
+          children: columns
+              .map((c) => Container(
                     height: 24,
                     alignment: Alignment.center,
-                    child: Text(b.label,
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w600, color: _ink)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                          c.map((b) => b.label).toSet().join('·'),
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w600, color: _ink)),
+                    ),
                   ))
               .toList(),
         ),
         TableRow(
-          children: boxes.map((b) => _buildSignCell(b)).toList(),
+          children: columns
+              .map((c) => SizedBox(
+                    height: signHeight,
+                    child: Column(
+                      children: [
+                        for (var k = 0; k < c.length; k++)
+                          Expanded(
+                            child: DecoratedBox(
+                              // 같은 칸에 쌓인 사람 사이 가로 구분선
+                              decoration: k == 0
+                                  ? const BoxDecoration()
+                                  : const BoxDecoration(
+                                      border: Border(
+                                          top: BorderSide(color: _ink, width: 1))),
+                              child: SizedBox.expand(child: _buildSignCell(c[k])),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ))
+              .toList(),
         ),
       ],
     );
@@ -397,8 +440,15 @@ class OfficialDocumentView extends StatelessWidget {
         }
         break;
       case _BoxState.skipped:
-        // 관리자 직권 승인(전결)으로 건너뛴 단계
-        child = const Text('전결', style: TextStyle(fontSize: 11, color: _muted));
+        // 관리자 직권 승인으로 건너뛴 단계 — ‘전결’은 위임전결에만 쓴다
+        // 칸 안에서 두 줄로 접히고, 글자를 아주 크게 해 두면 칸에 맞춰 줄어든다
+        child = const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+                width: 66,
+                child: Text(skippedByForceText,
+                    style: TextStyle(fontSize: 11, color: _muted),
+                    textAlign: TextAlign.center)));
         break;
       case _BoxState.inProgress:
         child = const Text('결재중', style: TextStyle(fontSize: 11, color: _muted));
@@ -408,8 +458,22 @@ class OfficialDocumentView extends StatelessWidget {
         break;
     }
 
+    if (box.delegatedFrom != null &&
+        (box.state == _BoxState.approved || box.state == _BoxState.rejected)) {
+      child = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            child,
+            Text('${box.delegatedFrom} 대결',
+                style: const TextStyle(fontSize: 9, color: _muted)),
+          ],
+        ),
+      );
+    }
+
     return Container(
-      height: 52,
       alignment: Alignment.center,
       decoration: box.state == _BoxState.rejected
           ? const BoxDecoration(color: Color(0xFFFEE2E2)) // Tailwind red-100
@@ -663,10 +727,18 @@ class _ApprovalBox {
   final String? signatureUrl;
   final _BoxState state;
 
+  /// 같은 값이면 한 칸에 세로로 쌓는다(병렬 결재)
+  final int? group;
+
+  /// 대결로 처리했을 때 원래 결재자 이름
+  final String? delegatedFrom;
+
   _ApprovalBox({
     required this.label,
     required this.name,
     this.signatureUrl,
     required this.state,
+    this.group,
+    this.delegatedFrom,
   });
 }

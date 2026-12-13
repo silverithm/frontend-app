@@ -6,6 +6,7 @@ import 'dart:io';
 import '../providers/approval_provider.dart';
 import '../providers/auth_provider.dart';
 import '../models/approval.dart';
+import '../models/approval_flow.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/approval_orphan_fields.dart';
@@ -107,6 +108,8 @@ class _ApprovalFormScreenState extends State<ApprovalFormScreen> {
           approverType: step.approverType,
           approverId: approverId,
           name: step.approverName,
+          role: step.isAgree ? stepRoleAgree : null,
+          parallelGroup: step.parallelGroup,
         ),
       );
     }
@@ -525,7 +528,7 @@ class _ApprovalFormScreenState extends State<ApprovalFormScreen> {
         : null;
     final approvalLine = _approvalLine
         .map(
-          (c) => {'approverType': c.approverType, 'approverId': c.approverId},
+          (c) => c.toLineEntry(),
         )
         .toList();
 

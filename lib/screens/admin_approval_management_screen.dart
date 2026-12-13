@@ -282,7 +282,7 @@ class _AdminApprovalManagementScreenState
     if (success && mounted) {
       AppSnackBar.showSuccess(
         context,
-        message: force ? '직권 승인(전결) 처리되었습니다' : '결재가 승인되었습니다',
+        message: force ? '직권 승인으로 처리되었습니다' : '결재가 승인되었습니다',
       );
     } else if (mounted) {
       // 결재선 차례가 아니고 직권 권한도 없으면 서버가 403으로 거부한다
@@ -314,7 +314,7 @@ class _AdminApprovalManagementScreenState
     final myId = user?.id ?? '';
     // 결재선의 approverId는 직원이면 memberId, 관리자면 'admin_<id>' 형식이다.
     // 원시 id로만 비교하면 관리자형 단계가 내 차례로 인식되지 못해
-    // 정상 승인 대신 직권 승인(전결)으로 빠져 뒤 단계가 스킵된다.
+    // 정상 승인 대신 직권 승인으로 빠져 뒤 단계가 스킵된다.
     final ids = <String>{
       myId,
       if (AdminUtils.hasAdminPermission(user)) 'admin_$myId',
@@ -342,7 +342,7 @@ class _AdminApprovalManagementScreenState
         : '아직 처리되지 않은 결재 단계가 남아 있습니다.\n남은 단계: $remaining\n\n남은 단계를 건너뛰고 즉시 $actionLabel합니다. 계속하시겠습니까?';
     final confirmed = await AppDialog.showConfirm(
       context,
-      title: '$actionLabel (전결)',
+      title: actionLabel,
       message: message,
       confirmText: actionLabel,
       cancelText: '취소',
@@ -389,7 +389,7 @@ class _AdminApprovalManagementScreenState
       // 반려는 비파괴적 부정 결과 — 경고 톤이지 오류가 아니다
       AppSnackBar.showWarning(
         context,
-        message: force ? '직권 반려(전결) 처리되었습니다' : '결재가 반려되었습니다',
+        message: force ? '직권 반려로 처리되었습니다' : '결재가 반려되었습니다',
       );
     } else if (mounted) {
       // 실패를 그냥 삼키면 사용자는 반려가 됐는지 안 됐는지 알 길이 없다
@@ -1215,7 +1215,7 @@ class _AdminApprovalManagementScreenState
                     context.read<AuthProvider>().currentUser,
                     AppPermission.approvalManage,
                   ))
-                    // 내 차례가 아니어도 기관 관리자는 직권 승인(전결)·직권 반려 가능
+                    // 내 차례가 아니어도 기관 관리자는 직권 승인·직권 반려 가능
                     // (실제 권한 재검증은 서버가 하므로 여기서는 노출 조건만 담당)
                     Row(
                       children: [

@@ -27,6 +27,8 @@ import '../widgets/common/app_snackbar.dart';
 import '../utils/document_open.dart';
 import '../widgets/seed/seed_button.dart';
 import 'approval_form_screen.dart';
+import 'approval_detail_loader_screen.dart';
+import '../widgets/approval/approval_flow_cards.dart';
 import 'hwp_editor_screen.dart';
 import '../widgets/common/member_avatar.dart';
 
@@ -459,6 +461,12 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
               const SizedBox(height: AppSpacing.cardGap),
             ],
 
+            // 공람으로 받은 문서
+            if (_approval.circulatedFromName != null) ...[
+              CirculationNotice(fromName: _approval.circulatedFromName!),
+              const SizedBox(height: AppSpacing.cardGap),
+            ],
+
             // 문서형 — 구버전 앱이면 서버가 본문을 가렸다: 안내 카드만(승인·반려 단추도 없다)
             if (_approval.isDocBlocked) ...[
               DocBlockedCard(message: _approval.docBlockedMessage!),
@@ -504,6 +512,19 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                     : const ApprovalDocumentSkeleton(),
               ),
 
+              const SizedBox(height: AppSpacing.cardGap),
+            ],
+
+            // 관련 문서 — 읽기 전용(연결은 웹에서)
+            if (_approval.links.isNotEmpty) ...[
+              RelatedLinksCard(
+                links: _approval.links,
+                onOpen: (l) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ApprovalDetailLoaderScreen(approvalId: l.id),
+                  ),
+                ),
+              ),
               const SizedBox(height: AppSpacing.cardGap),
             ],
 

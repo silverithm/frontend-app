@@ -315,7 +315,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
 
   List<Map<String, dynamic>> get _lineBody => [
     for (final c in _approvalLine)
-      {'approverType': c.approverType, 'approverId': c.approverId},
+      c.toLineEntry(),
   ];
 
   /// 편집기에 있는 최신 본문 — 못 받으면 마지막으로 알려 준 것

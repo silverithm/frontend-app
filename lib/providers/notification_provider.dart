@@ -257,6 +257,8 @@ class NotificationItem {
       match = _chatSender.firstMatch(title);
     } else if (kind == 'vacation_submitted' ||
         kind == 'approval' ||
+        kind == 'approval_circulation' ||
+        kind == 'approval_delegation' ||
         kind == 'work_task' ||
         kind == 'meeting_minutes') {
       match = _sentenceSubject.firstMatch(message);
@@ -278,6 +280,12 @@ class NotificationItem {
         return Icons.chat_bubble_outline_rounded;
       case 'approval':
         return Icons.fact_check_outlined;
+      case 'approval_reminder':
+        return Icons.schedule_rounded;
+      case 'approval_delegation':
+        return Icons.swap_horiz_rounded;
+      case 'approval_circulation':
+        return Icons.mark_email_read_outlined;
       case 'work_task':
         return Icons.checklist_rounded;
       case 'notice':

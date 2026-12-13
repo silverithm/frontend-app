@@ -10,6 +10,7 @@ import '../services/api_service.dart';
 import '../models/fcm_token_update_dto.dart';
 import '../screens/my_vacation_screen.dart';
 import '../screens/approval_hub_screen.dart';
+import '../screens/approval_delegation_screen.dart';
 import '../screens/admin_user_management_screen.dart';
 import '../screens/notice_detail_screen.dart';
 import '../screens/notice_list_screen.dart';
@@ -35,6 +36,9 @@ enum FCMDestination {
   memberManagement,
   myProfile,
   workTask,
+
+  /// 대결을 맡았다는 알림 — 대결 지정 화면
+  approvalDelegation,
   unknown,
 }
 
@@ -56,7 +60,12 @@ FCMDestination resolveFCMDestination(String type, {String? relatedEntityType}) {
 
   switch (type) {
     case 'approval':
+    // 미결재 알림·공람도 문서 하나를 가리킨다 — 결재 상세로
+    case 'approval_reminder':
+    case 'approval_circulation':
       return FCMDestination.approval;
+    case 'approval_delegation':
+      return FCMDestination.approvalDelegation;
     case 'notice':
       return FCMDestination.notice;
     case 'chat':
@@ -129,6 +138,8 @@ Widget? screenForNotification(
     case FCMDestination.workTask:
       // 배정 알림은 그 업무를, 매일 아침 알림은 가장 급한 업무를 가리킨다
       return WorkTaskListScreen(openTaskId: entityId);
+    case FCMDestination.approvalDelegation:
+      return const ApprovalDelegationScreen();
     case FCMDestination.unknown:
       return null;
   }
@@ -152,7 +163,8 @@ int? entityIdFromFCMData(FCMDestination destination, Map<String, dynamic> data) 
       raw = data['scheduleId']?.toString();
       break;
     case FCMDestination.approval:
-      raw = data['requestId']?.toString();
+      final a = data['requestId']?.toString() ?? '';
+      raw = a.isNotEmpty ? a : data['approvalId']?.toString();
       break;
     case FCMDestination.workTask:
       raw = data['taskId']?.toString();

@@ -398,7 +398,7 @@ class ApprovalProvider with ChangeNotifier {
   }
 
   // 결재 요청 승인
-  // force=true면 내 차례가 아니어도 남은 단계를 건너뛰고 직권 승인(전결)한다
+  // force=true면 내 차례가 아니어도 남은 단계를 건너뛰고 직권 승인한다
   Future<bool> approveApprovalRequest({
     required int approvalId,
     required String companyId,

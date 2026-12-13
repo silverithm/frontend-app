@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'approval_flow.dart';
+
 enum ApprovalStatus { draft, pending, approved, rejected }
 
 /// 결재선 단계 (순차 다단계 결재)
@@ -9,12 +11,19 @@ class ApprovalStepModel {
   final String approverType; // ADMIN | MEMBER
   final String approverId; // legacy 문자열 (admin_<id> 또는 memberId)
   final String approverName;
-  final String roleLabel; // REVIEWER | FINAL
+  final String roleLabel; // REVIEWER | AGREE | FINAL
   final String status; // PENDING | APPROVED | REJECTED | SKIPPED
   final String? signatureUrl;
   final DateTime? processedAt;
   final String? rejectReason;
   final String? comment; // 승인 시 남긴 의견 (없으면 null)
+
+  /// 같은 값 = 함께 결재하는 묶음(병렬). 없으면 순차
+  final int? parallelGroup;
+
+  /// 대결 — 원래 결재자·실제로 처리한 사람. 대결이 있었을 때만 값이 있다
+  final String? delegatedFromName;
+  final String? processedByName;
 
   ApprovalStepModel({
     required this.id,
@@ -28,6 +37,9 @@ class ApprovalStepModel {
     this.processedAt,
     this.rejectReason,
     this.comment,
+    this.parallelGroup,
+    this.delegatedFromName,
+    this.processedByName,
   });
 
   factory ApprovalStepModel.fromJson(Map<String, dynamic> json) {
@@ -47,10 +59,22 @@ class ApprovalStepModel {
           : null,
       rejectReason: json['rejectReason']?.toString(),
       comment: json['comment']?.toString(),
+      parallelGroup: flowInt(json['parallelGroup']),
+      delegatedFromName: _nonBlank(json['delegatedFromName']),
+      processedByName: _nonBlank(json['processedByName']),
     );
   }
 
-  String get roleText => roleLabel == 'FINAL' ? '결재' : '검토';
+  static String? _nonBlank(dynamic v) {
+    final s = v?.toString().trim() ?? '';
+    return s.isEmpty ? null : s;
+  }
+
+  String get roleText => stepRoleText(roleLabel);
+  bool get isAgree => roleLabel == stepRoleAgree;
+
+  /// 대결로 처리됐는가
+  bool get isDelegated => delegatedFromName != null && processedByName != null;
   bool get isApproved => status == 'APPROVED';
   bool get isRejected => status == 'REJECTED';
   bool get isPending => status == 'PENDING';
@@ -104,11 +128,19 @@ class ApproverCandidate {
   final String name;
   final String? position;
 
+  /// 'AGREE'(합의) 또는 null(순서대로 검토·결재) — 양식 기본 결재선의 값을 그대로 보관했다가 올린다
+  final String? role;
+
+  /// 병렬 묶음 번호 — 없으면 순차
+  final int? parallelGroup;
+
   ApproverCandidate({
     required this.approverType,
     required this.approverId,
     required this.name,
     this.position,
+    this.role,
+    this.parallelGroup,
   });
 
   factory ApproverCandidate.fromJson(Map<String, dynamic> json) {
@@ -119,8 +151,18 @@ class ApproverCandidate {
           : int.tryParse(json['approverId']?.toString() ?? '0') ?? 0,
       name: json['name']?.toString() ?? '',
       position: json['position']?.toString(),
+      role: json['role']?.toString() == stepRoleAgree ? stepRoleAgree : null,
+      parallelGroup: flowInt(json['parallelGroup']),
     );
   }
+
+  /// 서버에 올릴 결재선 한 줄 — 합의·병렬은 있을 때만 보낸다(없으면 지금과 똑같은 모양)
+  Map<String, dynamic> toLineEntry() => {
+    'approverType': approverType,
+    'approverId': approverId,
+    if (role != null) 'role': role,
+    if (parallelGroup != null) 'parallelGroup': parallelGroup,
+  };
 
   String get key => '$approverType:$approverId';
 
@@ -137,6 +179,8 @@ class ApproverCandidate {
           approverType: step.approverType,
           approverId: id,
           name: step.approverName,
+          role: step.isAgree ? stepRoleAgree : null,
+          parallelGroup: step.parallelGroup,
         ),
       );
     }
@@ -202,6 +246,12 @@ class ApprovalRequest {
   /// 구버전 앱이 문서형 문서를 못 열 때 서버가 주는 안내 문구(있으면 본문·승인을 막는다)
   final String? docBlockedMessage;
 
+  /// 공람으로 받은 문서면 보낸 사람 이름
+  final String? circulatedFromName;
+
+  /// 관련 문서
+  final List<ApprovalLink> links;
+
   ApprovalRequest({
     required this.id,
     required this.companyId,
@@ -230,6 +280,8 @@ class ApprovalRequest {
     this.viewers = const [],
     this.docRev,
     this.docBlockedMessage,
+    this.circulatedFromName,
+    this.links = const [],
   });
 
   factory ApprovalRequest.fromJson(Map<String, dynamic> json) {
@@ -307,6 +359,11 @@ class ApprovalRequest {
         final raw = json['docBlockedMessage']?.toString().trim() ?? '';
         return raw.isEmpty ? null : raw;
       }(),
+      circulatedFromName: () {
+        final raw = json['circulatedFromName']?.toString().trim() ?? '';
+        return raw.isEmpty ? null : raw;
+      }(),
+      links: ApprovalLink.listFrom(json['links']),
     );
   }
 
@@ -450,6 +507,8 @@ class ApprovalRequest {
       viewers: viewers,
       docRev: docRev,
       docBlockedMessage: docBlockedMessage,
+      circulatedFromName: circulatedFromName,
+      links: links,
     );
   }
 }

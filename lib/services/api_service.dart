@@ -6,6 +6,7 @@ import 'chat_upload_stall.dart';
 import 'package:flutter/material.dart';
 import '../models/elder_care_profile.dart';
 import '../utils/api_response_parser.dart';
+import '../models/approval_flow.dart';
 import '../utils/doc_editor.dart';
 import '../utils/constants.dart';
 import '../services/storage_service.dart';
@@ -46,6 +47,8 @@ class ApiService {
       'Accept': 'application/json',
       // 문서형 전자결재를 이해하는 앱 — 서버가 문서형 양식·본문을 이 앱에는 보여 준다
       docClientHeaderName: docClientHeaderValue,
+      // 합의·병렬·대결·공람 등 결재 흐름을 이해하는 앱 — 없으면 서버가 새 개념을 옛 모양으로 내린다
+      flowClientHeaderName: flowClientHeaderValue,
     };
 
     if (includeAuth) {
@@ -2606,7 +2609,7 @@ class ApiService {
   }
 
   // 결재 요청 승인 — signatureBase64가 있으면 즉석 서명 날인, 없으면 등록 서명 자동 사용
-  // force=true면 내 차례가 아니어도 남은 결재 단계를 건너뛰고 직권 승인(전결)한다 (서버가 권한 재검증)
+  // force=true면 내 차례가 아니어도 남은 결재 단계를 건너뛰고 직권 승인한다 (서버가 권한 재검증)
   Future<Map<String, dynamic>> approveApprovalRequest({
     required int approvalId,
     required String processedBy,
@@ -2651,6 +2654,57 @@ class ApiService {
       ).replace(queryParameters: {'companyId': companyId});
       final headers = await _getHeaders();
       return await http.get(uri, headers: headers);
+    });
+  }
+
+  // ── 대결·위임전결 (결재 흐름 묶음) ──
+
+  /// 내가 맡긴 것·내가 맡은 것. 서버가 status(예정|진행 중|끝남|철회)를 센다.
+  Future<Map<String, dynamic>> getApprovalDelegations() async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/approval-delegations',
+      ).replace(queryParameters: {'mine': 'true'});
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
+  /// 대결 지정. scope: ALL(부재 기간 모두) | TEMPLATE(특정 양식 위임전결, templateId 필수)
+  Future<Map<String, dynamic>> createApprovalDelegation({
+    required String toType,
+    required int toId,
+    required DateTime startAt,
+    required DateTime endAt,
+    String scope = 'ALL',
+    int? templateId,
+    String? reason,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/approval-delegations');
+      return await http.post(
+        uri,
+        headers: await _getHeaders(),
+        body: json.encode({
+          'toType': toType,
+          'toId': toId,
+          'startAt': startAt.toIso8601String(),
+          'endAt': endAt.toIso8601String(),
+          'scope': scope,
+          if (templateId != null) 'templateId': templateId,
+          if (reason != null && reason.trim().isNotEmpty)
+            'reason': reason.trim(),
+        }),
+      );
+    });
+  }
+
+  /// 대결 철회(기록은 남는다)
+  Future<Map<String, dynamic>> revokeApprovalDelegation({
+    required int id,
+  }) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/approval-delegations/$id');
+      return await http.delete(uri, headers: await _getHeaders());
     });
   }
 

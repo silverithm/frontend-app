@@ -8,6 +8,7 @@ import '../providers/approval_provider.dart';
 import '../providers/chat_provider.dart';
 import '../providers/admin_provider.dart';
 import '../providers/work_task_provider.dart';
+import '../models/approval_flow.dart';
 import '../models/vacation_request.dart';
 import '../services/fcm_service.dart';
 import '../services/member_directory.dart';
@@ -145,7 +146,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             // 결재 푸시(승인/반려/상신/삭제 등)를 받았을 때도 목록을 새로 받는다 —
             // 안 그러면 웹에서 이미 삭제·처리된 문서가 기기에 계속 "내 차례"로 남는다
             // (2026-09-22 운영 사고: 삭제된 결재 777이 앱에서 계속 표시됨).
-            if (message.data['type'] == 'approval') {
+            final pushType = message.data['type']?.toString() ?? '';
+            if (pushType == 'approval' ||
+                pushType == approvalReminderType ||
+                pushType == approvalCirculationType ||
+                pushType == approvalDelegationType) {
               _refreshApprovalData();
             }
 

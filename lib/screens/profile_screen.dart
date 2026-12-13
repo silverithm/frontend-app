@@ -29,6 +29,7 @@ import '../widgets/seed/seed_section_header.dart';
 import 'login_screen.dart';
 import 'subscription_check_screen.dart';
 import 'signature_manage_screen.dart';
+import 'approval_delegation_screen.dart';
 import '../services/member_directory.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -1269,6 +1270,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => const SignatureManageScreen(),
+                                ),
+                              );
+                            },
+                          ),
+
+                          _buildSettingTile(
+                            icon: Icons.swap_horiz_rounded,
+                            title: '대결 지정',
+                            subtitle: '자리를 비우는 동안 결재를 대신할 사람을 정해요',
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const ApprovalDelegationScreen(),
                                 ),
                               );
                             },
