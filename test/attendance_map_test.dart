@@ -77,6 +77,7 @@ void main() {
           radiusM: 50,
           label: '센터',
         ),
+        centerLabel: '숲속 데이케어센터',
         selectedId: 2,
         homeRadiusM: 100,
         fit: 'selected',
@@ -88,6 +89,7 @@ void main() {
       expect(p['selectedId'], 2);
       expect(p['homeRadiusM'], 100);
       expect((p['center'] as Map)['radiusM'], 50);
+      expect((p['center'] as Map)['label'], '숲속 데이케어센터');
       expect(p['fit'], 'selected');
       // JSON으로 직렬화돼야 한다
       expect(() => jsonEncode(p), returnsNormally);

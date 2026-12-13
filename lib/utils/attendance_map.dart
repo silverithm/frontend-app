@@ -20,6 +20,7 @@ Map<String, dynamic> mapHomePoint(HomeLocation h) => {
 Map<String, dynamic> adminMapPayload({
   required List<HomeLocation> homes,
   AttendanceSite? site,
+  String? centerLabel,
   int? selectedId,
   int? homeRadiusM,
   String fit = 'all',
@@ -37,7 +38,7 @@ Map<String, dynamic> adminMapPayload({
         'lat': site.latitude,
         'lng': site.longitude,
         'radiusM': site.radiusM,
-        if (site.label != null) 'label': site.label,
+        'label': centerLabel ?? site.label ?? '센터',
       },
     'homes': [for (final h in located) mapHomePoint(h)],
     if (selected != null) 'selectedId': selected,

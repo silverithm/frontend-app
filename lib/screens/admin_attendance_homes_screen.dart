@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/attendance.dart';
+import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_lines.dart';
@@ -117,12 +119,22 @@ class _AdminAttendanceHomesScreenState
     }
   }
 
+  /// 지도 센터 핀 이름 — 기관 이름, 없으면 '센터'
+  String get _centerLabel {
+    try {
+      final name = context.read<AuthProvider>().currentUser?.company?.name;
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+    } catch (_) {}
+    return '센터';
+  }
+
   Map<String, dynamic>? get _payload {
     final h = _homes;
     if (h == null) return null;
     return adminMapPayload(
       homes: h.rows,
       site: _site,
+      centerLabel: _centerLabel,
       selectedId: _selectedId,
       homeRadiusM: h.radiusM,
       fit: _fit,
