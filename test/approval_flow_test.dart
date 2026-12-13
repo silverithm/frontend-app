@@ -307,6 +307,39 @@ void main() {
       expect(d.startAt!.isUtc, isFalse);
     });
 
+    test('subType이 있으면 그 값으로 아이콘·이동을 정한다', () {
+      final n = NotificationItem.fromJson({
+        'id': 1,
+        'title': 't',
+        'message': 'm',
+        'type': 'approval',
+        'subType': 'approval_reminder',
+        'createdAt': '2026-12-14T09:00:00',
+      });
+      expect(n.effectiveType, 'approval_reminder');
+      expect(n.icon, Icons.schedule_rounded);
+      final d = NotificationItem.fromJson({
+        'id': 2,
+        'title': 't',
+        'message': 'm',
+        'type': 'general',
+        'subType': 'approval_delegation',
+        'createdAt': '2026-12-14T09:00:00',
+      });
+      expect(
+        resolveFCMDestination(d.effectiveType),
+        FCMDestination.approvalDelegation,
+      );
+      final old = NotificationItem.fromJson({
+        'id': 3,
+        'title': 't',
+        'message': 'm',
+        'type': 'approval',
+        'createdAt': '2026-12-14T09:00:00',
+      });
+      expect(old.effectiveType, 'approval');
+    });
+
     test('서버 키 fromId·toId를 읽는다', () {
       final d = ApprovalDelegation.fromJson({
         'id': 1,

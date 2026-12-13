@@ -628,7 +628,9 @@ class FCMService {
 
   /// 타입별 화면 이동 — [PushNavigationGate]가 로그인된 메인 화면이 뜬 뒤에만 부른다.
   void _openScreenFor(Map<String, dynamic> data) {
-    final type = data['type']?.toString() ?? '';
+    // 새 종류는 subType에 담겨 온다(옛 앱 호환으로 type은 approval) — 있으면 먼저 본다
+    final sub = data['subType']?.toString() ?? '';
+    final type = sub.isNotEmpty ? sub : (data['type']?.toString() ?? '');
     final navigator = navigatorKey.currentState;
     if (navigator == null) {
       // 메인 화면이 떠 있으면 네비게이터는 늘 있다 — 여기 오면 순서가 어긋난 것이다

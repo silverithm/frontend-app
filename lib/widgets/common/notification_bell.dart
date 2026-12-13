@@ -252,7 +252,7 @@ class NotificationSheet extends StatelessWidget {
                   if (n.isUnread) provider.markAsRead(n.id);
                   _navigateByType(
                     context,
-                    n.type,
+                    n.effectiveType,
                     n.relatedEntityId,
                     relatedEntityType: n.relatedEntityType,
                   );

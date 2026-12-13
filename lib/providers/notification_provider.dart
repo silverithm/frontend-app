@@ -196,6 +196,10 @@ class NotificationItem {
   final String message;
   final String type; // 'vacation_approved', 'vacation_rejected', 'system'
 
+  /// 새 종류 이름 — 옛 앱이 결재 상세로 열도록 type은 'approval'(또는 'general')로 두고 여기에 담아 온다.
+  /// 있으면 이 값을 먼저 보고, 없으면 [type]을 본다.
+  final String? subType;
+
   /// 이 알림이 가리키는 대상의 id — 채팅방, 공지, 회의록, 결재 문서 등.
   /// 서버가 relatedEntityId로 늘 함께 내려주는데 앱이 읽지 않아, 알림을 눌러도
   /// 그 대상까지 못 가고 목록에서 멈췄다(채팅 알림이 방이 아니라 목록으로 가던 이유).
@@ -216,6 +220,7 @@ class NotificationItem {
     required this.title,
     required this.message,
     required this.type,
+    this.subType,
     required this.createdAt,
     this.relatedEntityId,
     this.relatedEntityType,
@@ -229,6 +234,10 @@ class NotificationItem {
       title: json['title'] ?? '',
       message: json['message'] ?? '',
       type: json['type'] ?? 'system',
+      subType: () {
+        final raw = json['subType']?.toString().trim() ?? '';
+        return raw.isEmpty ? null : raw;
+      }(),
       relatedEntityId: int.tryParse(json['relatedEntityId']?.toString() ?? ''),
       relatedEntityType: json['relatedEntityType']?.toString(),
       actorId: () {
@@ -250,8 +259,11 @@ class NotificationItem {
 
   /// 알림을 일으킨 사람 이름 — 사진 찾기용. 채팅은 제목이 보낸 사람, 휴무 신청·결재·업무·회의록은
   /// 글이 "한희정(조리원)님이 …"로 시작한다. 가입 요청은 아직 직원이 아니라 찾지 않는다.
+  /// 이동·아이콘을 정할 때 보는 종류 — subType이 먼저
+  String get effectiveType => subType ?? type;
+
   String? get actorName {
-    final kind = type.toLowerCase();
+    final kind = effectiveType.toLowerCase();
     RegExpMatch? match;
     if (kind == 'chat') {
       match = _chatSender.firstMatch(title);
@@ -269,6 +281,7 @@ class NotificationItem {
 
   /// 알림 종류마다 아이콘·색 — 예전에는 휴무 승인·반려 말고는 모두 회색 종이었다
   IconData get icon {
+    final type = effectiveType;
     switch (type) {
       case 'vacation_approved':
         return Icons.check_circle;
