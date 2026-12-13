@@ -10,6 +10,8 @@ import 'package:frontend_app/services/chat_upload_stall.dart';
 /// 크기가 [bytes]인 임시 파일
 Future<File> _tempFile(int bytes) async {
   final dir = await Directory.systemTemp.createTemp('chat_upload_test');
+  // 시험마다 64MB씩 남아 디스크를 채우던 것 — 시험이 끝나면 지운다
+  addTearDown(() => dir.delete(recursive: true));
   final f = File('${dir.path}/clip.mp4');
   await f.writeAsBytes(List<int>.filled(bytes, 7));
   return f;
