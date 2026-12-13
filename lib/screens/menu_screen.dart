@@ -18,6 +18,7 @@ import 'admin_notice_management_screen.dart';
 import 'admin_user_management_screen.dart';
 import 'admin_vacation_management_screen.dart';
 import 'admin_approval_template_screen.dart';
+import 'admin_attendance_homes_screen.dart';
 import 'admin_attendance_today_screen.dart';
 import 'admin_vacation_limits_setting_screen.dart';
 import 'ai_post_writer_screen.dart';
@@ -125,6 +126,13 @@ class MenuScreen extends StatelessWidget {
           label: '출퇴근 현황',
           description: '직원별 출근·퇴근 현황',
           onTap: () => _push(context, const AdminAttendanceTodayScreen()),
+        ),
+      if (isAdmin)
+        _MenuItem(
+          icon: Icons.map_outlined,
+          label: '어르신 댁 위치',
+          description: '지도에서 어르신 댁 보기',
+          onTap: () => _push(context, const AdminAttendanceHomesScreen()),
         ),
       if (canManageWork)
         _MenuItem(

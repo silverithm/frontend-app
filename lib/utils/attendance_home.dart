@@ -19,7 +19,10 @@ String _nearText(HomeCheckResult r) {
 const _registerLabel = '여기를 어르신 댁으로 등록';
 
 /// home-check 결과 → 시트 문구. 새 코드가 와도(unknown) 안내가 비지 않는다.
-AttendanceResultView homeCheckResultView(HomeCheckResult r) {
+AttendanceResultView homeCheckResultView(
+  HomeCheckResult r, {
+  bool hasMyPoint = false,
+}) {
   switch (r.code) {
     case HomeCheckCode.checkIn:
       return AttendanceResultView(
@@ -66,6 +69,7 @@ AttendanceResultView homeCheckResultView(HomeCheckResult r) {
         primaryLabel: '다시 누르기',
         canRetry: true,
         extraLabel: r.canRegister ? _registerLabel : null,
+        mapLabel: hasMyPoint && r.hasElderPoint ? '지도에서 보기' : null,
       );
     case HomeCheckCode.lowAccuracy:
       return const AttendanceResultView(

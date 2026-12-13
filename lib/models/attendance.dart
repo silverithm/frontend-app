@@ -54,6 +54,12 @@ int? _int(Object? v) {
   return null;
 }
 
+double? _double(Object? v) {
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v);
+  return null;
+}
+
 String? _str(Object? v) {
   final s = v?.toString();
   return (s == null || s.isEmpty || s == 'null') ? null : s;
@@ -714,6 +720,8 @@ class HomeCheckResult {
     this.checkInTime,
     this.checkOutTime,
     this.canRegister = false,
+    this.elderLatitude,
+    this.elderLongitude,
   });
 
   final HomeCheckCode code;
@@ -729,6 +737,12 @@ class HomeCheckResult {
   /// 위치 없는 어르신이 있어 "여기를 어르신 댁으로 등록"을 보일 수 있다
   final bool canRegister;
 
+  /// 가장 가까운 어르신 댁의 좌표(OUT_OF_RANGE일 때) — 옛 서버는 안 준다
+  final double? elderLatitude;
+  final double? elderLongitude;
+
+  bool get hasElderPoint => elderLatitude != null && elderLongitude != null;
+
   factory HomeCheckResult.fromJson(Map<String, dynamic> json) {
     return HomeCheckResult(
       code: HomeCheckCode.parse(_str(json['result'])),
@@ -741,6 +755,8 @@ class HomeCheckResult {
       checkInTime: normalizeClock(json['checkInTime']),
       checkOutTime: normalizeClock(json['checkOutTime']),
       canRegister: json['canRegister'] == true,
+      elderLatitude: _double(json['elderLatitude']),
+      elderLongitude: _double(json['elderLongitude']),
     );
   }
 }
@@ -762,5 +778,97 @@ class UnregisteredElder {
             name: _str(r['name']) ?? '',
           ),
     ];
+  }
+}
+
+// ── 어르신 댁 위치(관리자 보기) ──
+
+/// 어르신 한 분의 댁 위치 — 위치가 없으면 latitude·longitude가 null
+class HomeLocation {
+  const HomeLocation({
+    required this.elderlyId,
+    required this.name,
+    this.address,
+    this.placeAddress,
+    this.latitude,
+    this.longitude,
+    this.source,
+    this.setBy,
+    this.setAt,
+  });
+
+  final int elderlyId;
+  final String name;
+
+  /// 어르신 주소(거의 비어 있다)
+  final String? address;
+
+  /// 지도에 찍힌 자리의 주소 — 서버가 좌표에서 채운다(옛 서버는 안 준다)
+  final String? placeAddress;
+  final double? latitude;
+  final double? longitude;
+  final String? source;
+  final String? setBy;
+  final String? setAt;
+
+  bool get hasLocation => latitude != null && longitude != null;
+
+  factory HomeLocation.fromJson(Map<String, dynamic> json) {
+    return HomeLocation(
+      elderlyId: _int(json['elderlyId']) ?? 0,
+      name: _str(json['name']) ?? _str(json['elderlyName']) ?? '',
+      address: _str(json['address']),
+      placeAddress: _str(json['placeAddress']),
+      latitude: _double(json['latitude']),
+      longitude: _double(json['longitude']),
+      source: _str(json['source']),
+      setBy: _str(json['setBy']) ?? _str(json['setByName']),
+      setAt: _str(json['setAt']),
+    );
+  }
+}
+
+class HomeLocations {
+  const HomeLocations({this.radiusM, this.rows = const []});
+
+  final int? radiusM;
+  final List<HomeLocation> rows;
+
+  int get located => rows.where((r) => r.hasLocation).length;
+  int get missing => rows.length - located;
+
+  factory HomeLocations.fromJson(Map<String, dynamic> json) {
+    final raw = json['rows'] ?? json['items'];
+    return HomeLocations(
+      radiusM: _int(json['radiusM']),
+      rows: raw is List
+          ? [
+              for (final r in raw)
+                if (r is Map)
+                  HomeLocation.fromJson(Map<String, dynamic>.from(r)),
+            ]
+          : const [],
+    );
+  }
+}
+
+/// 센터 위치·반경 — 지도에 센터 원을 그릴 때 쓴다
+class AttendanceSite {
+  const AttendanceSite({this.latitude, this.longitude, this.radiusM, this.label});
+
+  final double? latitude;
+  final double? longitude;
+  final int? radiusM;
+  final String? label;
+
+  bool get hasPoint => latitude != null && longitude != null && (radiusM ?? 0) > 0;
+
+  factory AttendanceSite.fromJson(Map<String, dynamic> json) {
+    return AttendanceSite(
+      latitude: _double(json['latitude']),
+      longitude: _double(json['longitude']),
+      radiusM: _int(json['radiusM']),
+      label: _str(json['addressLabel']),
+    );
   }
 }

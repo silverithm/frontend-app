@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../models/attendance.dart';
 import '../../providers/attendance_provider.dart';
+import '../../screens/attendance_map_screen.dart';
+import '../../services/attendance_location.dart';
+import '../../utils/attendance_map.dart';
 import '../../utils/attendance_home.dart';
 import '../../utils/attendance_qr.dart';
 import 'attendance_result_sheet.dart';
@@ -67,10 +70,16 @@ class HomeCheckFlow {
           ),
         );
         return null;
-      case HomeCheckResponded(:final result):
-        final view = homeCheckResultView(result);
+      case HomeCheckResponded(:final result, :final fix):
+        final view = homeCheckResultView(result, hasMyPoint: fix != null);
         final choice = await AttendanceResultSheet.showChoice(context, view);
         if (!context.mounted || choice == null) return null;
+        if (choice == AttendanceSheetChoice.map) {
+          await _openMap(context, result, fix);
+          // 지도를 닫으면 같은 결과를 다시 보여 준다(자리를 옮겨 다시 누를 수 있게)
+          if (!context.mounted) return null;
+          return _show(context, provider, outcome, onScan);
+        }
         if (choice == AttendanceSheetChoice.extra) {
           final registered = await register(context, provider);
           return registered ? QrCheckMode.auto : null;
@@ -85,6 +94,35 @@ class HomeCheckFlow {
         }
         return null;
     }
+  }
+
+  /// '지도에서 보기' — 내 위치·가장 가까운 댁·반경 원
+  static Future<void> _openMap(
+    BuildContext context,
+    HomeCheckResult result,
+    LocationFix? fix,
+  ) async {
+    final payload = homeCheckMapPayload(
+      result: result,
+      myLat: fix?.latitude,
+      myLng: fix?.longitude,
+      accuracyM: fix?.accuracyM,
+    );
+    if (payload == null) return;
+    final d = result.distanceM;
+    final near = result.elderName == null
+        ? '가장 가까운 어르신 댁'
+        : '가장 가까운 ${result.elderName} 어르신 댁';
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AttendanceMapScreen(
+          payload: payload,
+          caption: d == null
+              ? '$near까지 멀어요.'
+              : '$near까지 ${distanceLabel(d)}예요.',
+        ),
+      ),
+    );
   }
 
   /// 위치 없는 어르신 고르기 → 확인 → 등록. 등록되면 true(곧바로 다시 찍는다).

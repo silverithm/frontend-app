@@ -1,0 +1,150 @@
+import 'dart:convert';
+
+import '../models/attendance.dart';
+
+/// 앱 지도(WebView `https://carev.kr/app-map`)에 넘길 내용과 어르신 댁 목록 규칙 — 순수 함수.
+/// 약속: window.carevMapShow(payload) · payload는 CONTRACT.md "새 공개 페이지 /app-map".
+
+const String appMapUrl = 'https://carev.kr/app-map';
+
+/// 지도 점 하나 — id는 어르신 id
+Map<String, dynamic> mapHomePoint(HomeLocation h) => {
+  'id': h.elderlyId,
+  'lat': h.latitude,
+  'lng': h.longitude,
+  'name': h.name,
+  if (homeKnownAddress(h) case final a?) 'address': a,
+};
+
+/// 관리자 지도 — 위치 있는 모든 댁(이름·주소) + 센터 원 + 고른 댁
+Map<String, dynamic> adminMapPayload({
+  required List<HomeLocation> homes,
+  AttendanceSite? site,
+  int? selectedId,
+  int? homeRadiusM,
+  String fit = 'all',
+}) {
+  final located = [
+    for (final h in homes)
+      if (h.hasLocation) h,
+  ];
+  final selected = located.any((h) => h.elderlyId == selectedId)
+      ? selectedId
+      : null;
+  return {
+    if (site != null && site.hasPoint)
+      'center': {
+        'lat': site.latitude,
+        'lng': site.longitude,
+        'radiusM': site.radiusM,
+        if (site.label != null) 'label': site.label,
+      },
+    'homes': [for (final h in located) mapHomePoint(h)],
+    if (selected != null) 'selectedId': selected,
+    if (homeRadiusM != null && homeRadiusM > 0) 'homeRadiusM': homeRadiusM,
+    'fit': selected == null && fit == 'selected' ? 'all' : fit,
+  };
+}
+
+/// 직원이 '어르신 댁에서 멀어요'를 받았을 때 — 내 위치(요청 때 좌표)·가장 가까운 댁·반경 원.
+/// 좌표가 모자라면 null(단추를 안 보인다).
+Map<String, dynamic>? homeCheckMapPayload({
+  required HomeCheckResult result,
+  required double? myLat,
+  required double? myLng,
+  double? accuracyM,
+}) {
+  if (result.code != HomeCheckCode.outOfRange) return null;
+  if (!result.hasElderPoint || myLat == null || myLng == null) return null;
+  const id = 1;
+  return {
+    'homes': [
+      {
+        'id': id,
+        'lat': result.elderLatitude,
+        'lng': result.elderLongitude,
+        'name': result.elderName ?? '어르신',
+      },
+    ],
+    'selectedId': id,
+    if (result.radiusM != null && result.radiusM! > 0)
+      'homeRadiusM': result.radiusM,
+    'me': {
+      'lat': myLat,
+      'lng': myLng,
+      if (accuracyM != null && accuracyM > 0) 'accuracyM': accuracyM,
+    },
+    'fit': 'me',
+  };
+}
+
+/// 앱 → 페이지로 보낼 스크립트. 페이지가 아직 준비 전이면 페이지가 읽어 가도록 줄(queue)에 쌓는다.
+String carevMapShowScript(Map<String, dynamic> payload) {
+  final json = jsonEncode(payload);
+  return '(function(p){'
+      'if(window.carevMapShow){window.carevMapShow(p);}'
+      'else{(window.__carevMapQueue=window.__carevMapQueue||[]).push(p);}'
+      '})($json);';
+}
+
+/// 페이지 → 앱 메시지. {type:'ready'} 또는 {type:'select', id}
+sealed class CarevMapMessage {
+  const CarevMapMessage();
+}
+
+class CarevMapReady extends CarevMapMessage {
+  const CarevMapReady();
+}
+
+class CarevMapSelect extends CarevMapMessage {
+  const CarevMapSelect(this.id);
+  final int id;
+}
+
+CarevMapMessage? parseCarevMapMessage(String raw) {
+  try {
+    final d = jsonDecode(raw);
+    if (d is! Map) return null;
+    if (d['type'] == 'ready') return const CarevMapReady();
+    if (d['type'] == 'select') {
+      final id = d['id'];
+      if (id is num) return CarevMapSelect(id.toInt());
+    }
+  } catch (_) {}
+  return null;
+}
+
+// ── 어르신 댁 목록 ──
+
+/// 목록·말풍선에 보일 주소 — 어르신 주소 → '지도 위치: …' → '주소 없음'
+String? homeKnownAddress(HomeLocation h) => h.address != null
+    ? h.address!
+    : h.placeAddress != null
+    ? '지도 위치: ${h.placeAddress}'
+    : null;
+
+String homeAddressLine(HomeLocation h) => homeKnownAddress(h) ?? '주소 없음';
+
+enum HomeListFilter { all, missing }
+
+/// 찾기(이름·주소·지도 위치 부분 일치) + '위치 없음'만 보기. 이름 순.
+List<HomeLocation> filterHomes(
+  List<HomeLocation> homes, {
+  String keyword = '',
+  HomeListFilter filter = HomeListFilter.all,
+}) {
+  final k = keyword.trim().toLowerCase();
+  final out = [
+    for (final h in homes)
+      if ((filter == HomeListFilter.all || !h.hasLocation) &&
+          (k.isEmpty ||
+              [
+                h.name,
+                h.address,
+                h.placeAddress,
+              ].any((f) => (f ?? '').toLowerCase().contains(k))))
+        h,
+  ];
+  out.sort((a, b) => a.name.compareTo(b.name));
+  return out;
+}

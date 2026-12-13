@@ -2772,27 +2772,11 @@ class ApiService {
     });
   }
 
-  /// 관리자 — 어르신 댁 위치 목록(위치 없는 분 포함)
+  /// 관리자 — 어르신 댁 위치 목록(위치 없는 분 포함) — { radiusM, total, located, rows: [...] }
   Future<Map<String, dynamic>> getAttendanceHomes() async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/attendance/homes');
-      final res = await http.get(uri, headers: await _getHeaders());
-      if (res.statusCode < 200 || res.statusCode >= 300) return res;
-      Object? decoded;
-      try {
-        decoded = json.decode(utf8.decode(res.bodyBytes));
-      } catch (_) {
-        decoded = null;
-      }
-      final items = decoded is List
-          ? decoded
-          : (decoded is Map ? (decoded['items'] ?? decoded['homes']) : null);
-      final map = decoded is Map ? Map<String, dynamic>.from(decoded) : {};
-      return http.Response.bytes(
-        utf8.encode(json.encode({...map, 'items': items is List ? items : []})),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
+      return await http.get(uri, headers: await _getHeaders());
     });
   }
 

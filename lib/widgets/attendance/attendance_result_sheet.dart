@@ -9,7 +9,7 @@ import '../common/app_sheet_frame.dart';
 import '../seed/seed_button.dart';
 
 /// 결과 시트를 닫은 단추 — 주 단추 · 보조(어르신 댁 등록) · 닫기·취소
-enum AttendanceSheetChoice { primary, extra, dismiss }
+enum AttendanceSheetChoice { primary, extra, map, dismiss }
 
 /// 결과 시트 — [AttendanceResultView] 하나를 그대로 그린다.
 /// 돌려주는 값: true = 주 단추(확인·퇴근으로 기록·다시 찍기), false/null = 닫기.
@@ -149,6 +149,18 @@ class AttendanceResultSheet extends StatelessWidget {
             prefixIcon: Icons.add_location_alt_outlined,
             onPressed: () =>
                 Navigator.of(context).pop(AttendanceSheetChoice.extra),
+          ),
+        ],
+        if (view.mapLabel != null) ...[
+          const SizedBox(height: AppSpacing.space2),
+          SeedButton(
+            key: const ValueKey('attendance-sheet-map'),
+            label: view.mapLabel!,
+            variant: SeedButtonVariant.brandGhost,
+            size: SeedButtonSize.large,
+            prefixIcon: Icons.map_outlined,
+            onPressed: () =>
+                Navigator.of(context).pop(AttendanceSheetChoice.map),
           ),
         ],
       ],

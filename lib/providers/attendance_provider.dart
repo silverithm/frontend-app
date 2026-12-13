@@ -36,8 +36,11 @@ sealed class HomeCheckOutcome {
 }
 
 class HomeCheckResponded extends HomeCheckOutcome {
-  const HomeCheckResponded(this.result);
+  const HomeCheckResponded(this.result, [this.fix]);
   final HomeCheckResult result;
+
+  /// 요청 때 쓴 내 위치 — '지도에서 보기'가 내 위치 점을 그린다
+  final LocationFix? fix;
 }
 
 class HomeCheckLocationFailed extends HomeCheckOutcome {
@@ -235,7 +238,7 @@ class AttendanceProvider extends ChangeNotifier {
       }
       final result = HomeCheckResult.fromJson(res);
       _applyHomeToToday(result);
-      return HomeCheckResponded(result);
+      return HomeCheckResponded(result, f);
     } finally {
       _submitting = false;
       notifyListeners();

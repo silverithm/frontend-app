@@ -40,6 +40,7 @@ class AttendanceResultView {
     this.canRetry = false,
     this.cancelLabel,
     this.extraLabel,
+    this.mapLabel,
   });
 
   final String title;
@@ -61,6 +62,9 @@ class AttendanceResultView {
 
   /// 주 단추 아래 글자 단추(어르신 댁 등록) — 있으면 눌렀을 때 시트가 extra로 닫힌다
   final String? extraLabel;
+
+  /// '지도에서 보기' 단추 글자 — 어르신 댁에서 멀 때 가까운 댁 좌표가 있을 때만 켠다. 시트가 map으로 닫힌다
+  final String? mapLabel;
 }
 
 /// "09:02" → "오전 9:02"
