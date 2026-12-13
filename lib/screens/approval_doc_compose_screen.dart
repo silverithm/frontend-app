@@ -193,11 +193,15 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
         );
         if (restore == true) {
           startHtml = backup.html;
+          // 백업을 쓸 때의 번호로 되돌려, 그 사이 다른 곳에서 고쳤다면 첫 저장이 충돌로 드러나게 한다
+          final br = backup.docRev;
+          if (br != null && (_docRev == null || br < _docRev!)) _docRev = br;
           if (backup.title.isNotEmpty && _title.text.isEmpty) {
             _title.text = backup.title;
           }
           _everChanged = true;
-        } else {
+        } else if (restore == false) {
+          // 창을 그냥 닫은 경우(null)는 보류 — 백업을 지우지 않는다
           await _backups.remove(_backupKey);
         }
       }
@@ -245,12 +249,16 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
 
   Future<void> _onPickDate(String key, String? value) async {
     final now = DateTime.now();
-    final initial = parseDocDate(value) ?? now;
+    final first = DateTime(now.year - 5);
+    final last = DateTime(now.year + 5, 12, 31);
+    var initial = parseDocDate(value) ?? now;
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 5, 12, 31),
+      firstDate: first,
+      lastDate: last,
       helpText: '날짜 고르기',
       cancelText: '취소',
       confirmText: '확인',
@@ -330,7 +338,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
       if (id == null || id <= 0) throw Exception('임시저장 번호를 받지 못했어요');
       final oldKey = _backupKey;
       _requestId = id;
-      _docRev = _revOf(res) ?? 0;
+      _docRev = _revOf(res);
       // 백업 키를 문서 번호 쪽으로 옮긴다
       if (oldKey != _backupKey) {
         await _backups.remove(oldKey);
@@ -470,12 +478,21 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
 
   // ───────── 버튼 ─────────
 
+  /// 돌고 있는 자동저장이 끝나길 기다린다 — 같은 번호로 동시에 저장해 서로 충돌하거나 문서가 둘 생기지 않게
+  Future<void> _settleAutosave() async {
+    _autosaveTimer?.cancel();
+    _backupTimer?.cancel();
+    while (_autosaving && mounted) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+  }
+
   Future<void> _saveDraftButton() async {
     if (_busy) return;
     if (!(_formKey.currentState?.validate() ?? true)) return;
     setState(() => _busy = true);
-    _autosaveTimer?.cancel();
     try {
+      await _settleAutosave();
       final html = await _currentHtml();
       await _saveDraftToServer(html, title: _title.text.trim());
       await _backups.remove(_backupKey);
@@ -502,13 +519,21 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     if (_busy) return;
     if (!(_formKey.currentState?.validate() ?? true)) return;
     setState(() => _busy = true);
-    _autosaveTimer?.cancel();
     try {
+      await _settleAutosave();
       final html = await _currentHtml();
+      // 이어쓰는 임시저장·불러온 글은 편집을 안 했어도 양식과 다르면 '쓴 글'이다
+      final started =
+          _everChanged ||
+          !isDocUnchanged(
+            current: _baseHtml,
+            template: _templateHtml,
+            everChanged: true,
+          );
       if (isDocUnchanged(
         current: html,
         template: _templateHtml,
-        everChanged: _everChanged,
+        everChanged: started,
       )) {
         if (!mounted) return;
         final go = await AppDialog.showConfirm(
@@ -657,53 +682,53 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     return Column(
       children: [
         // 제목 + 저장 상태 + 결재선 — 키보드가 올라오면 편집기가 넓게 보이도록 접는다
-        if (!keyboardOpen)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenGutter,
-              AppSpacing.space3,
-              AppSpacing.screenGutter,
-              AppSpacing.space2,
-            ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SeedTextField(
-                    label: '결재 제목',
-                    showLabel: false,
-                    controller: _title,
-                    placeholder: '결재 제목을 입력하세요',
-                    onChanged: (_) {
-                      if (_everChanged) _flushBackupLater();
-                    },
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? '결재 제목을 입력해주세요'
-                        : null,
-                  ),
-                  if (_saveText.isNotEmpty || _approvalLine.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.space1_5),
-                      child: Text(
-                        [
-                          if (_approvalLine.isNotEmpty)
-                            '결재선 ${_approvalLine.map((c) => c.name).join(' → ')}',
-                          if (_saveText.isNotEmpty) _saveText,
-                        ].join(' · '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: _saveState == _SaveState.failed
-                              ? AppSemanticColors.statusWarningText
-                              : AppSemanticColors.textSecondary,
-                        ),
+        // 제목 칸은 항상 둔다(탭하면 키보드가 올라오는데 그때 칸이 사라지면 안 된다)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenGutter,
+            AppSpacing.space3,
+            AppSpacing.screenGutter,
+            AppSpacing.space2,
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SeedTextField(
+                  label: '결재 제목',
+                  showLabel: false,
+                  controller: _title,
+                  placeholder: '결재 제목을 입력하세요',
+                  onChanged: (_) {
+                    if (_everChanged) _flushBackupLater();
+                  },
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? '결재 제목을 입력해주세요' : null,
+                ),
+                if (!keyboardOpen &&
+                    (_saveText.isNotEmpty || _approvalLine.isNotEmpty))
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.space1_5),
+                    child: Text(
+                      [
+                        if (_approvalLine.isNotEmpty)
+                          '결재선 ${_approvalLine.map((c) => c.name).join(' → ')}',
+                        if (_saveText.isNotEmpty) _saveText,
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: _saveState == _SaveState.failed
+                            ? AppSemanticColors.statusWarningText
+                            : AppSemanticColors.textSecondary,
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
+        ),
         if (_conflict) _conflictBanner(),
         Expanded(
           child: ClipRect(

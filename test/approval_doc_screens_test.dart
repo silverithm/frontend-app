@@ -396,6 +396,80 @@ void main() {
       expect(mem.map, isEmpty);
     });
 
+    testWidgets('날짜 칸 — 범위 밖 날짜(1990-01-01)가 와도 달력이 죽지 않는다', (tester) async {
+      await pumpCompose(
+        tester,
+        api: _FakeApi(),
+        backups: DocBackupStore(_Mem()),
+      );
+      _view!.onPickDate!('birth', '1990-01-01');
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('이어쓸지 묻는 창을 그냥 닫으면 폰 백업은 남는다', (tester) async {
+      final mem = _Mem();
+      final backups = DocBackupStore(mem);
+      await backups.save('carev-doc:1:12:t3', html: '<p>쓰던 글</p>');
+      await pumpCompose(
+        tester,
+        api: _FakeApi(),
+        backups: backups,
+        settle: false,
+      );
+      await tester.tapAt(const Offset(2, 2)); // 창 바깥
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(mem.map, isNotEmpty);
+    });
+
+    testWidgets('키보드가 올라와도 제목 칸은 그대로 있다', (tester) async {
+      await pumpCompose(
+        tester,
+        api: _FakeApi(),
+        backups: DocBackupStore(_Mem()),
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      expect(find.byType(EditableText), findsOneWidget);
+    });
+
+    testWidgets('이어쓴 임시저장은 손대지 않고 올려도 빈 문서 경고가 뜨지 않는다', (tester) async {
+      final api = _FakeApi()
+        ..detail = {
+          'approval': {
+            'id': 9,
+            'docRev': 3,
+            'templateId': 3,
+            'title': '제목',
+            'status': 'DRAFT',
+            'formData': {'__v': 1, '__doc': '<p>다 쓴 글</p>'},
+            'createdAt': '2026-12-14T09:00:00',
+            'updatedAt': '2026-12-14T09:00:00',
+          },
+        };
+      final listDraft = ApprovalRequest.fromJson({
+        'id': 9,
+        'templateId': 3,
+        'title': '제목',
+        'status': 'DRAFT',
+        'docRev': 3,
+        'createdAt': '2026-12-14T09:00:00',
+        'updatedAt': '2026-12-14T09:00:00',
+      });
+      await pumpCompose(
+        tester,
+        api: api,
+        backups: DocBackupStore(_Mem()),
+        draft: listDraft,
+      );
+      await tester.tap(find.widgetWithText(SeedButton, '상신하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('아직 아무것도 쓰지 않으셨어요'), findsNothing);
+      expect(api.calls.last, 'submit');
+    });
+
     testWidgets('날짜 칸 — pickDate가 오면 달력을 띄우고 고른 날짜를 편집기에 돌려준다', (tester) async {
       await pumpCompose(
         tester,

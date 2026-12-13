@@ -20,15 +20,24 @@ String docEditorUrl({required bool edit}) =>
     '$docEditorOrigin$docEditorPath?mode=${edit ? 'edit' : 'view'}&embed=1';
 
 /// WebView가 갈 수 있는 곳 — 메인 프레임은 편집기 페이지(`https://carev.kr/doc-editor`)뿐.
-/// JS 채널이 붙은 채 남의 사이트로 가면 안 된다. 하위 프레임(글꼴·이미지 등)은 허용.
+/// JS 채널이 붙은 채 남의 사이트로 가면 안 된다. iframe 같은 하위 프레임 이동도 막는다
+/// (채널이 하위 프레임에도 열려 있어 남의 페이지가 글을 바꿔 칠 수 있다). 글꼴·이미지는 이동이 아니라 불러오기라 영향 없다.
 bool isAllowedDocNavigation(String url, {required bool isMainFrame}) {
-  if (!isMainFrame) return true;
   final u = Uri.tryParse(url);
   if (u == null) return false;
   if (u.scheme == 'about') return url == 'about:blank';
+  if (!isMainFrame) return false;
+  final pathOk =
+      u.path == docEditorPath ||
+      (u.path.startsWith('$docEditorPath/') &&
+          !u.path.contains('%') &&
+          !u.pathSegments.contains('..') &&
+          !u.pathSegments.contains('.'));
   return u.scheme == 'https' &&
       u.host == 'carev.kr' &&
-      (u.path == docEditorPath || u.path.startsWith('$docEditorPath/'));
+      (!u.hasPort || u.port == 443) &&
+      u.userInfo.isEmpty &&
+      pathOk;
 }
 
 /// 편집기에 처음 넘기는 내용(`window.__carevDocInit`).
@@ -232,6 +241,7 @@ const String docClientTooOldCode = 'DOC_CLIENT_TOO_OLD';
 const String docRequiredCode = 'DOC_REQUIRED';
 const String docDisabledCode = 'DOC_DISABLED';
 const String docTooLargeCode = 'DOC_TOO_LARGE';
+const String docBadBodyCode = 'DOC_BAD_BODY';
 
 /// 서버 오류를 앱이 어떻게 보여 줄지
 enum DocErrorKind {
@@ -266,6 +276,8 @@ const String docConflictMessage = '다른 곳에서 먼저 고쳤어요';
 const String docClientTooOldMessage = '이 문서는 새 버전 앱이나 웹에서 볼 수 있어요';
 const String docTooLargeMessage = '문서가 너무 커요. 사진을 줄이거나 내용을 나눠 주세요';
 
+const String docBadBodyMessage = '문서를 저장하지 못했어요. 앱을 새로 열어 다시 시도해 주세요';
+
 /// 문서형 오류가 아니면 null(= 평소 오류 처리로).
 DocApiError? docErrorOf(
   int statusCode,
@@ -293,6 +305,8 @@ DocApiError? docErrorOf(
       );
     case docTooLargeCode:
       return const DocApiError(DocErrorKind.tooLarge, docTooLargeMessage);
+    case docBadBodyCode:
+      return const DocApiError(DocErrorKind.other, docBadBodyMessage);
     case docDisabledCode:
       return DocApiError(
         DocErrorKind.other,

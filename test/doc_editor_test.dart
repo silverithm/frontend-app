@@ -293,8 +293,8 @@ void main() {
       expect(ok('javascript:alert(1)'), isFalse);
     });
 
-    test('하위 프레임은 허용', () {
-      expect(ok('https://fonts.example/x', main: false), isTrue);
+    test('하위 프레임 이동은 막는다', () {
+      expect(ok('https://fonts.example/x', main: false), isFalse);
     });
 
     test('주소 모양', () {
@@ -404,5 +404,27 @@ void main() {
       expect(t, contains('둘째\n줄'));
       expect(t, isNot(contains('<')));
     });
+  });
+
+  test('DOC_BAD_BODY(400)도 해요체 안내로 바뀐다', () {
+    final e = docErrorOf(400, 'DOC_BAD_BODY', 'bad');
+    expect(e?.kind, DocErrorKind.other);
+    expect(e?.message, docBadBodyMessage);
+  });
+
+  test('이동 허용 목록 — 하위 프레임·포트·인코딩된 경로·사용자 정보는 막는다', () {
+    bool ok(String u, {bool main = true}) =>
+        isAllowedDocNavigation(u, isMainFrame: main);
+    expect(ok('https://carev.kr/doc-editor?mode=edit&embed=1'), isTrue);
+    expect(ok('https://carev.kr:443/doc-editor'), isTrue);
+    expect(ok('https://carev.kr:8443/doc-editor'), isFalse);
+    expect(ok('https://carev.kr/doc-editor/%2e%2e/login'), isFalse);
+    expect(ok('https://carev.kr/doc-editor/../login'), isFalse);
+    expect(ok('https://user@carev.kr/doc-editor'), isFalse);
+    expect(ok('https://evil.example/doc-editor'), isFalse);
+    expect(ok('https://carev.kr/doc-editor', main: false), isFalse);
+    expect(ok('data:text/html,<p>x</p>', main: false), isFalse);
+    expect(ok('https://evil.example/', main: false), isFalse);
+    expect(ok('about:blank', main: false), isTrue);
   });
 }

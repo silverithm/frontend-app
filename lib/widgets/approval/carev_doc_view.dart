@@ -177,6 +177,8 @@ class _CarevDocViewState extends State<CarevDocView> {
         widget.onReady?.call();
         _push(force: true);
       case CarevDocChange(:final html, :final dirty):
+        // 편집기 화면이 우리가 마지막에 보낸 내용과 달라졌다 — 같은 내용을 다시 보내도 건너뛰지 않게
+        _lastScript = null;
         widget.onChange?.call(html, dirty);
       case CarevDocHeight(:final px):
         if (widget.autoHeight) {
