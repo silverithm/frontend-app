@@ -180,15 +180,17 @@ class _AdminAttendanceHomesScreenState
   Widget _content() {
     final homes = _homes!;
     final rows = _visible;
+    // 지도와 목록은 반반 — 지도가 더 크면 목록 보기가 불편하다(웹도 같은 높이).
+    // 폰 글자를 크게 쓰면 목록 줄이 커지니 목록 쪽을 더 준다(2:3).
+    final bigText = MediaQuery.textScalerOf(context).scale(10) > 11.5;
     return Column(
       children: [
-        // 지도는 화면 위쪽 ~55%
         Expanded(
-          flex: 11,
+          flex: bigText ? 2 : 1,
           child: CarevMapView(payload: _payload, onSelect: _selectFromMap),
         ),
         Expanded(
-          flex: 9,
+          flex: bigText ? 3 : 1,
           child: Column(
             children: [
               AppSearchBar(
