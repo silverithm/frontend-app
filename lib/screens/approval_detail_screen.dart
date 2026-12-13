@@ -470,7 +470,10 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                 padding: const EdgeInsets.all(AppSpacing.space2),
                 child: DocBodyView(
                   html: _approval.docHtml!,
-                  orientation: _template?.docOrientation ?? 'portrait',
+                  orientation:
+                      _approval.docOrientationOverride ??
+                      _template?.docOrientation ??
+                      'portrait',
                 ),
               ),
               const SizedBox(height: AppSpacing.cardGap),

@@ -105,6 +105,12 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
   late final String _requesterName;
   bool _popping = false;
 
+  /// 용지 방향 — 기안에 __o가 있으면 그 값, 없으면 양식 값
+  String _draftOrientation = '';
+  String get _orientation => _draftOrientation.isNotEmpty
+      ? _draftOrientation
+      : widget.template.docOrientation;
+
   String get _backupKey => docBackupKey(
     companyId: _companyId,
     userId: _userId,
@@ -168,6 +174,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
         }
         // 본문이 가려져 온 임시저장을 빈 양식으로 열면 덮어쓸 수 있다
         if (d.isDocBlocked) throw Exception('문서를 불러오지 못했어요');
+        _draftOrientation = d.docOrientationOverride ?? '';
         _baseHtml = d.docHtml ?? _templateHtml;
         _savedHtml = _baseHtml;
       } else {
@@ -211,7 +218,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
       _payload = docInitPayload(
         edit: true,
         html: startHtml,
-        orientation: widget.template.docOrientation,
+        orientation: _orientation,
         protectHeaders: widget.template.docProtectHeaders,
       );
       if (mounted) setState(() => _loading = false);
@@ -339,7 +346,12 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
 
   /// 서버에 임시저장 — 처음이면 문서를 만들고, 있으면 이어 쓴다. 성공하면 true.
   Future<bool> _saveDraftToServer(String html, {required String title}) async {
-    final formData = docFormData(html);
+    final formData = docFormData(
+      html,
+      orientation: _orientation == 'landscape' || _draftOrientation.isNotEmpty
+          ? _orientation
+          : null,
+    );
     if (_requestId == null) {
       final res = await _api.createApprovalRequest(
         companyId: _companyId,
@@ -453,6 +465,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
         Map<String, dynamic>.from((res['approval'] ?? res) as Map),
       );
       final html = d.docHtml;
+      _draftOrientation = d.docOrientationOverride ?? _draftOrientation;
       if (html == null) throw Exception('본문이 없어요');
       await _backups.remove(_backupKey); // 포기한 글이 다시 되살아나지 않게
       if (!mounted) return;
@@ -468,7 +481,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
         _payload = docInitPayload(
           edit: true,
           html: html,
-          orientation: widget.template.docOrientation,
+          orientation: _orientation,
           protectHeaders: widget.template.docProtectHeaders,
         );
       });
@@ -568,7 +581,12 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
         if (go != true) return;
       }
       final title = _title.text.trim();
-      final formData = docFormData(html);
+      final formData = docFormData(
+        html,
+        orientation: _orientation == 'landscape' || _draftOrientation.isNotEmpty
+            ? _orientation
+            : null,
+      );
       if (_requestId == null) {
         await _api.createApprovalRequest(
           companyId: _companyId,
@@ -783,7 +801,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
               payloadForRetry: () => docInitPayload(
                 edit: true,
                 html: _html,
-                orientation: widget.template.docOrientation,
+                orientation: _orientation,
                 protectHeaders: widget.template.docProtectHeaders,
               ),
             ),

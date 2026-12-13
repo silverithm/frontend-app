@@ -200,7 +200,13 @@ DateTime? parseDocDate(String? s) {
 }
 
 /// 저장할 formData — 계약서 §1.3 `{"__v":1,"__doc":"<html>"}`
-Map<String, dynamic> docFormData(String html) => {'__v': 1, '__doc': html};
+/// [orientation]이 있으면 `__o`로 같이 보관한다(가로 문서를 저장할 때 그대로 돌려보낸다)
+Map<String, dynamic> docFormData(String html, {String? orientation}) => {
+  '__v': 1,
+  '__doc': html,
+  if (orientation == 'landscape' || orientation == 'portrait')
+    '__o': orientation,
+};
 
 /// 쓴 내용이 양식 그대로인가 — 공백 차이는 무시한다.
 /// [everChanged]가 false(편집기가 한 번도 바뀌었다고 알리지 않음)여도 같은 것으로 본다.

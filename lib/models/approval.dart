@@ -316,6 +316,12 @@ class ApprovalRequest {
     return v is String && v.isNotEmpty ? v : null;
   }
 
+  /// 기안이 정한 용지 방향(formData.__o) — 없으면 null(양식 값을 따른다)
+  String? get docOrientationOverride {
+    final v = formData?['__o'];
+    return v == 'landscape' || v == 'portrait' ? v as String : null;
+  }
+
   /// 문서형 문서인지 — 본문이 있거나, 서버가 구버전 앱이라 막았을 때
   bool get isDoc => docHtml != null || docBlockedMessage != null;
 

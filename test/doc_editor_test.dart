@@ -432,4 +432,28 @@ void main() {
     final big = '{"type":"change","html":"${'a' * (maxDocMessageChars + 1)}"}';
     expect(parseCarevDocMessage(big), isNull);
   });
+
+  test('가로 문서 — formData에 __o를 같이 보내고, 기안의 __o를 읽는다', () {
+    expect(docFormData('<p>x</p>', orientation: 'landscape'), {
+      '__v': 1,
+      '__doc': '<p>x</p>',
+      '__o': 'landscape',
+    });
+    expect(docFormData('<p>x</p>').containsKey('__o'), isFalse);
+    final a = ApprovalRequest.fromJson({
+      'id': 1,
+      'templateId': 3,
+      'title': 't',
+      'status': 'DRAFT',
+      'formData': {'__v': 1, '__doc': '<p>x</p>', '__o': 'landscape'},
+      'createdAt': '2026-12-14T09:00:00',
+      'updatedAt': '2026-12-14T09:00:00',
+    });
+    expect(a.docOrientationOverride, 'landscape');
+    expect(docEditorUrl(edit: true), contains('embed=1'));
+    expect(
+      isAllowedDocNavigation(docEditorUrl(edit: false), isMainFrame: true),
+      isTrue,
+    );
+  });
 }
