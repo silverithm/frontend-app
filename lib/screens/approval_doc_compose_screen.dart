@@ -99,16 +99,11 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
   Timer? _backupTimer;
   bool _autosaving = false;
 
-  String get _companyId =>
-      widget.companyId ??
-      context.read<AuthProvider>().currentUser?.company?.id.toString() ??
-      '';
-  String get _userId =>
-      widget.userId ?? context.read<AuthProvider>().currentUser?.id ?? '';
-  String get _requesterName =>
-      widget.requesterName ??
-      context.read<AuthProvider>().currentUser?.name ??
-      '';
+  // 회사·사람은 처음에 한 번만 읽어 둔다 — 비동기 뒤에 닫힌 화면에서 context를 읽지 않게
+  late final String _companyId;
+  late final String _userId;
+  late final String _requesterName;
+  bool _popping = false;
 
   String get _backupKey => docBackupKey(
     companyId: _companyId,
@@ -122,6 +117,11 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
   @override
   void initState() {
     super.initState();
+    final auth = context.read<AuthProvider>();
+    _companyId =
+        widget.companyId ?? auth.currentUser?.company?.id.toString() ?? '';
+    _userId = widget.userId ?? auth.currentUser?.id ?? '';
+    _requesterName = widget.requesterName ?? auth.currentUser?.name ?? '';
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _start();
@@ -625,9 +625,22 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
 
   /// 뒤로 가기 — 저장 안 된 글이 있으면 물어본다(어느 쪽이든 폰 백업은 남는다)
   Future<void> _onPopInvoked(bool didPop, Object? result) async {
-    if (didPop) return;
-    final html = _html;
-    final unsaved = _everChanged && html != (_savedHtml ?? _baseHtml);
+    if (didPop || _popping || _busy) return; // 연타해도 창은 하나만
+    _popping = true;
+    try {
+      await _confirmLeave();
+    } finally {
+      _popping = false;
+    }
+  }
+
+  Future<void> _confirmLeave() async {
+    await _settleAutosave();
+    // 입력 직후 눌러도 최신 글로 판단한다(디바운스된 _html이 아니라 편집기에서 직접 받는다)
+    final html = await _currentHtml();
+    if (!mounted) return;
+    final unsaved =
+        _everChanged && (html != (_savedHtml ?? _baseHtml) || _titleChanged);
     if (!unsaved) {
       Navigator.of(context).pop();
       return;
@@ -650,7 +663,10 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     } else if (save == false) {
       Navigator.of(context).pop();
     }
-    // null(바깥을 눌러 닫음) → 계속 쓴다
+    // null(바깥을 눌러 닫음) → 계속 쓴다 — 멈춰 둔 자동저장을 다시 건다
+    if (_everChanged && !_conflict) {
+      _autosaveTimer = Timer(widget.autosaveDelay, _autosave);
+    }
   }
 
   // ───────── 화면 ─────────

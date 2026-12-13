@@ -4,6 +4,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/doc_editor.dart';
+import '../seed/seed_button.dart';
 import 'carev_doc_view.dart';
 
 /// 문서형 본문을 읽기 전용으로 그린다(웹뷰 `mode=view`).
@@ -76,6 +77,36 @@ class DocBlockedCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 문서형 결재인데 본문이 오지 않았을 때 — 뼈대만 계속 보이지 않게 알리고 다시 불러오게 한다.
+class DocLoadFailedCard extends StatelessWidget {
+  const DocLoadFailedCard({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '문서 본문을 불러오지 못했어요',
+          textAlign: TextAlign.center,
+          style: AppTypography.bodyLarge.copyWith(
+            color: AppSemanticColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space3),
+        SeedButton(
+          label: '다시 불러오기',
+          variant: SeedButtonVariant.brandWeak,
+          size: SeedButtonSize.large,
+          onPressed: onRetry,
+        ),
+      ],
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/approval.dart';
 import '../utils/approval_list_filter.dart';
 import '../services/api_service.dart';
+import '../utils/doc_editor.dart';
 
 /// 목록 하나의 쪽 넘김 상태
 class _PageCursor {
@@ -17,7 +18,8 @@ class _PageCursor {
 }
 
 class ApprovalProvider with ChangeNotifier {
-  ApprovalProvider({ApiService? apiService}) : _api = apiService ?? ApiService();
+  ApprovalProvider({ApiService? apiService})
+    : _api = apiService ?? ApiService();
 
   final ApiService _api;
 
@@ -65,9 +67,8 @@ class ApprovalProvider with ChangeNotifier {
   ApprovalPeriod get inboxPeriod => _inboxPeriod;
 
   // 대기중 결재 개수
-  int get pendingCount => _approvalRequests
-      .where((r) => r.status == ApprovalStatus.pending)
-      .length;
+  int get pendingCount =>
+      _approvalRequests.where((r) => r.status == ApprovalStatus.pending).length;
 
   // 내 대기중 결재 개수
   int get myPendingCount => _myApprovalRequests
@@ -79,7 +80,11 @@ class ApprovalProvider with ChangeNotifier {
   /// 관리자일 때만 그렇다고 본다.
   /// 결재선의 approverId는 직원이면 memberId, 관리자면 'admin_<id>' 형식이라
   /// 두 형태를 모두 내 id로 인정해야 관리자형 단계도 내 차례로 잡힌다.
-  bool isMyTurn(ApprovalRequest r, {required String? myId, required bool isAdmin}) {
+  bool isMyTurn(
+    ApprovalRequest r, {
+    required String? myId,
+    required bool isAdmin,
+  }) {
     if (myId == null || myId.isEmpty) return false;
     if (r.status != ApprovalStatus.pending) return false;
     final ids = <String>{myId, if (isAdmin) 'admin_$myId'};
@@ -197,7 +202,9 @@ class ApprovalProvider with ChangeNotifier {
       if (response['content'] != null) {
         final List<dynamic> content = response['content'] as List<dynamic>;
         final List<ApprovalRequest> newRequests = content
-            .map((json) => ApprovalRequest.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalRequest.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
 
         if (refresh) {
@@ -212,7 +219,9 @@ class ApprovalProvider with ChangeNotifier {
       } else if (response['approvals'] != null) {
         final List<dynamic> content = response['approvals'] as List<dynamic>;
         _approvalRequests = content
-            .map((json) => ApprovalRequest.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalRequest.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
         _inbox.hasMore = false;
       } else {
@@ -259,7 +268,9 @@ class ApprovalProvider with ChangeNotifier {
       if (response['content'] != null) {
         final List<dynamic> content = response['content'] as List<dynamic>;
         final List<ApprovalRequest> newRequests = content
-            .map((json) => ApprovalRequest.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalRequest.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
 
         if (refresh) {
@@ -274,7 +285,9 @@ class ApprovalProvider with ChangeNotifier {
       } else if (response['approvals'] != null) {
         final List<dynamic> content = response['approvals'] as List<dynamic>;
         _myApprovalRequests = content
-            .map((json) => ApprovalRequest.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalRequest.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
         _mine.hasMore = false;
       } else {
@@ -307,13 +320,17 @@ class ApprovalProvider with ChangeNotifier {
       setLoading(true);
       clearError();
 
-      final response = await _api.getApprovalRequestDetail(approvalId: approvalId);
+      final response = await _api.getApprovalRequestDetail(
+        approvalId: approvalId,
+      );
 
       print('[ApprovalProvider] 결재 요청 상세 응답: $response');
 
       // 응답이 {approval: {...}} 형태로 중첩되어 있으면 내부 객체 추출
       final approvalData = response['approval'] ?? response;
-      _selectedApproval = ApprovalRequest.fromJson(approvalData as Map<String, dynamic>);
+      _selectedApproval = ApprovalRequest.fromJson(
+        approvalData as Map<String, dynamic>,
+      );
       notifyListeners();
       return _selectedApproval;
     } catch (e) {
@@ -418,7 +435,10 @@ class ApprovalProvider with ChangeNotifier {
         _purgeStaleDocument(approvalId);
         setError(goneDocumentMessage);
       } else {
-        setError('결재 승인에 실패했습니다: ${e.toString()}');
+        // 문서형 오류(DOC_*)는 서버 문구를 해요체로 그대로 보인다
+        setError(
+          docErrorFromException(e)?.message ?? '결재 승인에 실패했습니다: ${e.toString()}',
+        );
       }
       return false;
     } finally {
@@ -460,7 +480,10 @@ class ApprovalProvider with ChangeNotifier {
         _purgeStaleDocument(approvalId);
         setError(goneDocumentMessage);
       } else {
-        setError('결재 반려에 실패했습니다: ${e.toString()}');
+        // 문서형 오류(DOC_*)는 서버 문구를 해요체로 그대로 보인다
+        setError(
+          docErrorFromException(e)?.message ?? '결재 반려에 실패했습니다: ${e.toString()}',
+        );
       }
       return false;
     } finally {
@@ -584,12 +607,16 @@ class ApprovalProvider with ChangeNotifier {
       if (response['content'] != null) {
         final List<dynamic> content = response['content'] as List<dynamic>;
         _templates = content
-            .map((json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       } else if (response['templates'] != null) {
         final List<dynamic> content = response['templates'] as List<dynamic>;
         _templates = content
-            .map((json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       } else {
         _templates = [];
@@ -606,26 +633,30 @@ class ApprovalProvider with ChangeNotifier {
   }
 
   // 직원용 활성 결재 양식 목록 로드
-  Future<void> loadActiveTemplates({
-    required String companyId,
-  }) async {
+  Future<void> loadActiveTemplates({required String companyId}) async {
     try {
       setLoading(true);
       clearError();
 
-      final response = await _api.getActiveApprovalTemplates(companyId: companyId);
+      final response = await _api.getActiveApprovalTemplates(
+        companyId: companyId,
+      );
 
       print('[ApprovalProvider] 활성 결재 양식 목록 응답: $response');
 
       if (response['content'] != null) {
         final List<dynamic> content = response['content'] as List<dynamic>;
         _activeTemplates = content
-            .map((json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       } else if (response['templates'] != null) {
         final List<dynamic> content = response['templates'] as List<dynamic>;
         _activeTemplates = content
-            .map((json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>))
+            .map(
+              (json) => ApprovalTemplate.fromJson(json as Map<String, dynamic>),
+            )
             .toList();
       } else {
         _activeTemplates = [];
@@ -642,12 +673,16 @@ class ApprovalProvider with ChangeNotifier {
   }
 
   // 결재 양식 상세 조회
-  Future<ApprovalTemplate?> loadTemplateDetail({required int templateId}) async {
+  Future<ApprovalTemplate?> loadTemplateDetail({
+    required int templateId,
+  }) async {
     try {
       setLoading(true);
       clearError();
 
-      final response = await _api.getApprovalTemplateDetail(templateId: templateId);
+      final response = await _api.getApprovalTemplateDetail(
+        templateId: templateId,
+      );
 
       print('[ApprovalProvider] 결재 양식 상세 응답: $response');
 
@@ -747,7 +782,9 @@ class ApprovalProvider with ChangeNotifier {
       setLoading(true);
       clearError();
 
-      final response = await _api.toggleApprovalTemplateActive(templateId: templateId);
+      final response = await _api.toggleApprovalTemplateActive(
+        templateId: templateId,
+      );
 
       print('[ApprovalProvider] 결재 양식 활성화 토글 응답: $response');
 
@@ -773,7 +810,9 @@ class ApprovalProvider with ChangeNotifier {
       setLoading(true);
       clearError();
 
-      final response = await _api.deleteApprovalTemplate(templateId: templateId);
+      final response = await _api.deleteApprovalTemplate(
+        templateId: templateId,
+      );
 
       print('[ApprovalProvider] 결재 양식 삭제 응답: $response');
 

@@ -475,9 +475,9 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
               ),
               const SizedBox(height: AppSpacing.cardGap),
             ]
-            // 문서형 양식인데 본문을 아직 못 받았다 — 빈 공문 대신 뼈대
+            // 문서형 양식인데 본문이 오지 않았다 — 뼈대만 계속 보이지 않게 안내하고 다시 불러오게
             else if (_template?.isDoc == true) ...[
-              const AppCard(child: ApprovalDocumentSkeleton()),
+              AppCard(child: DocLoadFailedCard(onRetry: _loadDetail)),
               const SizedBox(height: AppSpacing.cardGap),
             ]
             // 공문(표준 기안문) 뷰 — 흰 카드 위에 종이 한 장(종이 테두리·표 선은 문서의 일부라 그대로).

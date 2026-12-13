@@ -439,6 +439,20 @@ void main() {
       expect(find.text('남의 제목'), findsOneWidget);
     });
 
+    testWidgets('뒤로가기 — 디바운스 전 마지막 입력까지 편집기에서 받아 확인하고, 연타해도 창은 하나', (
+      tester,
+    ) async {
+      final api = _FakeApi();
+      await pumpCompose(tester, api: api, backups: DocBackupStore(_Mem()));
+      _edit('<p>처음</p>');
+      await tester.pump(const Duration(seconds: 2)); // 저장됨
+      _liveHtml = '<p>방금 친 글</p>'; // change가 오기 전에 뒤로가기
+      await WidgetsBinding.instance.handlePopRoute();
+      await WidgetsBinding.instance.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('저장하지 않은 글이 있어요'), findsOneWidget);
+    });
+
     testWidgets('날짜 칸 — 범위 밖 날짜(1990-01-01)가 와도 달력이 죽지 않는다', (tester) async {
       await pumpCompose(
         tester,
@@ -577,6 +591,30 @@ void main() {
     }
   });
 
+  testWidgets('문서형 본문을 못 받았을 때 안내와 다시 불러오기 단추', (tester) async {
+    var retried = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: DocLoadFailedCard(onRetry: () => retried++)),
+      ),
+    );
+    expect(find.text('문서 본문을 불러오지 못했어요'), findsOneWidget);
+    await tester.tap(find.text('다시 불러오기'));
+    expect(retried, 1);
+  });
+
+  test('목록 카드 승인에서 DOC_* 오류는 해요체 안내로 남는다', () async {
+    final provider = ApprovalProvider(apiService: _ApproveFailApi());
+    final ok = await provider.approveApprovalRequest(
+      approvalId: 1,
+      companyId: '1',
+      processedBy: '2',
+      processedByName: '김원장',
+    );
+    expect(ok, isFalse);
+    expect(provider.errorMessage, '이 문서는 새 버전 앱이나 웹에서 볼 수 있어요');
+  });
+
   group('상세 — 문서형', () {
     Future<void> pumpDetail(
       WidgetTester tester,
@@ -691,4 +729,18 @@ class _DetailProvider extends ApprovalProvider {
   Future<ApprovalRequest?> loadApprovalDetail({
     required int approvalId,
   }) async => a;
+}
+
+class _ApproveFailApi extends _FakeApi {
+  @override
+  Future<Map<String, dynamic>> approveApprovalRequest({
+    required int approvalId,
+    required String processedBy,
+    required String processedByName,
+    String? signatureBase64,
+    String? comment,
+    bool force = false,
+  }) async {
+    throw ApiException('x', 403, code: 'DOC_CLIENT_TOO_OLD');
+  }
 }
