@@ -2747,6 +2747,63 @@ class ApiService {
     });
   }
 
+  /// 관리자 — 한 달 출퇴근(사람별). month는 "YYYY-MM"
+  Future<Map<String, dynamic>> getAttendanceMonthly(String month) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/attendance/monthly',
+      ).replace(queryParameters: {'month': month});
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
+  /// 관리자 — 하루 출퇴근 시간 고치기. body는 buildEditBody()가 만든다(구간·메모 포함).
+  /// 서버가 거절하면 ApiException의 message에 서버 문구가 담긴다.
+  Future<Map<String, dynamic>> updateAttendanceRecord(
+    Map<String, dynamic> body,
+  ) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/records');
+      return await http.put(
+        uri,
+        headers: await _getHeaders(),
+        body: json.encode(body),
+      );
+    });
+  }
+
+  /// 관리자 — 어르신 댁 위치 목록(위치 없는 분 포함)
+  Future<Map<String, dynamic>> getAttendanceHomes() async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/homes');
+      final res = await http.get(uri, headers: await _getHeaders());
+      if (res.statusCode < 200 || res.statusCode >= 300) return res;
+      Object? decoded;
+      try {
+        decoded = json.decode(utf8.decode(res.bodyBytes));
+      } catch (_) {
+        decoded = null;
+      }
+      final items = decoded is List
+          ? decoded
+          : (decoded is Map ? (decoded['items'] ?? decoded['homes']) : null);
+      final map = decoded is Map ? Map<String, dynamic>.from(decoded) : {};
+      return http.Response.bytes(
+        utf8.encode(json.encode({...map, 'items': items is List ? items : []})),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+  }
+
+  /// 관리자 — 센터 위치·반경
+  Future<Map<String, dynamic>> getAttendanceSite() async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse('$_baseUrl/v1/attendance/site');
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
   // ── 업무진행도 ──
   // 기관은 토큰으로 정한다(companyId를 보내지 않는다). 기관 전체가 같은 목록을 본다.
 

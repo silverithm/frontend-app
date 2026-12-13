@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import '../models/attendance.dart';
 import '../providers/attendance_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_lines.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../utils/attendance_qr.dart';
+import '../utils/attendance_view.dart';
+import '../widgets/attendance/month_widgets.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/common/app_empty_state.dart';
 import '../widgets/common/carev_app_bar.dart';
@@ -14,9 +16,12 @@ import '../widgets/seed/seed_button.dart';
 
 /// 내 출퇴근 기록 — 한 달 단위, 최근 날짜가 위.
 class MyAttendanceScreen extends StatefulWidget {
-  const MyAttendanceScreen({super.key, this.initialMonth});
+  const MyAttendanceScreen({super.key, this.initialMonth, this.today});
 
   final DateTime? initialMonth;
+
+  /// 시험용 — "오늘"을 고정한다
+  final DateTime? today;
 
   @override
   State<MyAttendanceScreen> createState() => _MyAttendanceScreenState();
@@ -24,6 +29,9 @@ class MyAttendanceScreen extends StatefulWidget {
 
 class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
   late DateTime _month;
+  late final String _todayKey = widget.today != null
+      ? dateKeyOf(widget.today!)
+      : seoulTodayKey();
 
   @override
   void initState() {
@@ -38,10 +46,7 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
     await context.read<AttendanceProvider>().loadMonth(_month);
   }
 
-  bool get _isCurrentMonth {
-    final now = DateTime.now();
-    return _month.year == now.year && _month.month == now.month;
-  }
+  bool get _isCurrentMonth => monthKeyOf(_month) == _todayKey.substring(0, 7);
 
   void _shift(int delta) {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
@@ -52,13 +57,22 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<AttendanceProvider>();
     final status = provider.recordsStatus;
-    final records = provider.records;
+    // 이번 달이면 오늘 줄(근무 중)도 함께 — 서버는 오늘을 records 밖 today로 준다
+    final today = provider.today;
+    final records = [
+      if (today != null &&
+          today.hasCheckedIn &&
+          today.date.startsWith(monthKeyOf(_month)) &&
+          !provider.records.any((r) => r.date == today.date))
+        today,
+      ...provider.records,
+    ];
     return Scaffold(
       backgroundColor: AppSemanticColors.backgroundCanvas,
       appBar: const CareVAppBar(title: '내 출퇴근 기록'),
       body: Column(
         children: [
-          _MonthBar(
+          AttendanceMonthBar(
             month: _month,
             canGoNext: !_isCurrentMonth,
             onPrev: () => _shift(-1),
@@ -76,68 +90,8 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
                         title: '이 달 기록이 없어요',
                         description: 'QR을 찍어 출근하면 여기에 쌓여요.',
                       )
-                    : _RecordList(records: records),
+                    : _RecordList(records: records, todayKey: _todayKey),
             },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MonthBar extends StatelessWidget {
-  const _MonthBar({
-    required this.month,
-    required this.canGoNext,
-    required this.onPrev,
-    required this.onNext,
-  });
-
-  final DateTime month;
-  final bool canGoNext;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.space2,
-        vertical: AppSpacing.space1,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          IconButton(
-            tooltip: '이전 달',
-            constraints: const BoxConstraints(
-              minWidth: AppSpacing.minTouchTarget,
-              minHeight: AppSpacing.minTouchTarget,
-            ),
-            onPressed: onPrev,
-            icon: const Icon(Icons.chevron_left_rounded, semanticLabel: '이전 달'),
-          ),
-          SizedBox(
-            width: 140,
-            child: Text(
-              '${month.year}년 ${month.month}월',
-              textAlign: TextAlign.center,
-              style: AppTypography.heading5.copyWith(
-                color: AppSemanticColors.textPrimary,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: '다음 달',
-            constraints: const BoxConstraints(
-              minWidth: AppSpacing.minTouchTarget,
-              minHeight: AppSpacing.minTouchTarget,
-            ),
-            onPressed: canGoNext ? onNext : null,
-            icon: const Icon(
-              Icons.chevron_right_rounded,
-              semanticLabel: '다음 달',
-            ),
           ),
         ],
       ),
@@ -177,115 +131,128 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-
 /// "2026-11-28" → "11월 28일 (토)"
-String recordDateLabel(String date) {
-  final d = DateTime.tryParse(date);
-  if (d == null) return date;
-  return '${d.month}월 ${d.day}일 (${_weekdays[d.weekday - 1]})';
-}
+String recordDateLabel(String date) => dateLabelOf(date);
 
 class _RecordList extends StatelessWidget {
-  const _RecordList({required this.records});
+  const _RecordList({required this.records, required this.todayKey});
 
   final List<AttendanceDay> records;
+  final String todayKey;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(AppSpacing.space4),
-      itemCount: records.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.cardGap),
-      itemBuilder: (_, i) => _RecordTile(record: records[i]),
-    );
-  }
-}
-
-class _RecordTile extends StatelessWidget {
-  const _RecordTile({required this.record});
-
-  final AttendanceDay record;
-
-  @override
-  Widget build(BuildContext context) {
-    final manual =
-        record.checkInMethod == 'MANUAL' || record.checkOutMethod == 'MANUAL';
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.space4,
-        vertical: AppSpacing.space3,
-      ),
-      child: Row(
-        children: [
-          Expanded(
+    final summary = summarizeMine(records, todayKey: todayKey);
+    final notice = missedNotice(missedDatesOfMine(records, todayKey: todayKey));
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space6),
+      children: [
+        AttendanceSummaryCard(summary: summary),
+        if (notice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space4,
+              0,
+              AppSpacing.space4,
+              AppSpacing.space3,
+            ),
+            child: _MissedNotice(title: notice.title, body: notice.body),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+          child: AppCard(
+            padding: EdgeInsets.zero,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  recordDateLabel(record.date),
-                  style: AppTypography.bodyLarge.copyWith(
-                    color: AppSemanticColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (record.homePlaceLine != null)
-                  Text(
-                    record.homePlaceLine!,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppSemanticColors.textSecondary,
-                    ),
-                  ),
-                if (manual)
-                  Text(
-                    '관리자가 고친 기록이 있어요',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppSemanticColors.textTertiary,
-                    ),
-                  ),
-              ],
+              children: AppLines.between([for (final r in records) _tile(r)]),
             ),
           ),
-          _TimeCell(label: '출근', time: record.checkInTime),
-          const SizedBox(width: AppSpacing.space4),
-          _TimeCell(label: '퇴근', time: record.checkOutTime),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _tile(AttendanceDay r) {
+    final periods = r.periods.isNotEmpty
+        ? r.periods
+        : [
+            if (r.checkInTime != null)
+              AttendancePeriod(inTime: r.checkInTime, outTime: r.checkOutTime),
+          ];
+    final missed = isMissedCheckout(
+      date: r.date,
+      todayKey: todayKey,
+      hasCheckedIn: r.hasCheckedIn,
+      periods: r.periods,
+      checkOutTime: r.checkOutTime,
+    );
+    final manual =
+        r.checkInMethod == 'MANUAL' ||
+        r.checkOutMethod == 'MANUAL' ||
+        r.periods.any((p) => p.isManual);
+    return DayRecordTile(
+      line: DayLine(
+        date: r.date,
+        workedMinutes: r.workedMinutes,
+        manual: manual,
+        place: placeSummary(
+          inMethod: r.checkInMethod,
+          inPlace: r.checkInPlace,
+          inElderName: r.checkInElderName,
+          outMethod: r.checkOutMethod,
+          outPlace: r.checkOutPlace,
+          outElderName: r.checkOutElderName,
+          open: periods.isNotEmpty && periods.last.outTime == null,
+        ),
+        isToday: r.date == todayKey,
+        missed: missed,
       ),
+      spans: [for (final p in periods) (inTime: p.inTime, outTime: p.outTime)],
     );
   }
 }
 
-class _TimeCell extends StatelessWidget {
-  const _TimeCell({required this.label, required this.time});
+class _MissedNotice extends StatelessWidget {
+  const _MissedNotice({required this.title, required this.body});
 
-  final String label;
-  final String? time;
+  final String title;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: '$label ${time == null ? '기록 없음' : clockLabel(time)}',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            label,
-            style: AppTypography.bodySmall.copyWith(
-              color: AppSemanticColors.textSecondary,
-            ),
+      container: true,
+      liveRegion: true,
+      label: '$title. $body',
+      child: ExcludeSemantics(
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.space4,
+            vertical: AppSpacing.space3,
           ),
-          Text(
-            time ?? '--:--',
-            style: AppTypography.bodyLarge.copyWith(
-              color: time == null
-                  ? AppSemanticColors.textDisabled
-                  : AppSemanticColors.textPrimary,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          decoration: BoxDecoration(
+            color: AppSemanticColors.statusErrorBackground,
+            borderRadius: BorderRadius.circular(AppBorderRadius.xl),
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTypography.labelLarge.copyWith(
+                  color: AppSemanticColors.statusErrorText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                body,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppSemanticColors.statusErrorText,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -280,9 +280,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2026년 11월'), findsOneWidget);
-    expect(find.text('11월 20일 (금)'), findsOneWidget);
-    expect(find.text('09:10'), findsOneWidget);
-    expect(find.text('관리자가 고친 기록이 있어요'), findsOneWidget);
+    expect(find.text('20 (금)'), findsOneWidget);
+    expect(find.text('09:10 – 18:00'), findsOneWidget);
+    expect(find.text('직접 입력'), findsOneWidget);
 
     api.meResponse = {'today': null, 'records': []};
     await tester.tap(find.byTooltip('이전 달'));
@@ -305,11 +305,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.askedDate, '2026-11-28');
     expect(find.text('박소향'), findsOneWidget);
-    expect(find.text('09:02 → --:--'), findsOneWidget);
-    expect(find.text('근무 중'), findsOneWidget);
-    expect(find.text('연차'), findsOneWidget);
-    expect(find.text('오늘 인정되지 않은 시도'), findsOneWidget);
+    expect(find.textContaining('근무 중'), findsWidgets);
+    expect(find.textContaining('09:02 –'), findsOneWidget);
+    expect(find.text('연차'), findsWidgets);
+    expect(find.text('인정 안 된 시도 · 1명 1번'), findsOneWidget);
     expect(find.textContaining('센터 밖 230m'), findsOneWidget);
+    expect(find.text('출퇴근 현황'), findsOneWidget);
   });
 }
 

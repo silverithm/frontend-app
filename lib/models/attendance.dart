@@ -101,6 +101,60 @@ class QrCheckResult {
   }
 }
 
+/// 하루 안의 근무 한 구간 — 하루에 여러 번 출퇴근할 수 있다(서버 #21). 옛 서버는 안 준다.
+class AttendancePeriod {
+  const AttendancePeriod({
+    this.inTime,
+    this.outTime,
+    this.inMethod,
+    this.outMethod,
+    this.inPlace,
+    this.outPlace,
+    this.inElderName,
+    this.outElderName,
+    this.minutes,
+  });
+
+  final String? inTime;
+
+  /// 아직 퇴근 전이면 null
+  final String? outTime;
+  final String? inMethod;
+  final String? outMethod;
+  final String? inPlace;
+  final String? outPlace;
+  final String? inElderName;
+  final String? outElderName;
+  final int? minutes;
+
+  bool get isOpen => outTime == null;
+
+  /// 한 칸에 직접 입력(MANUAL)이 섞였는지
+  bool get isManual => inMethod == 'MANUAL' || outMethod == 'MANUAL';
+
+  factory AttendancePeriod.fromJson(Map<String, dynamic> json) {
+    return AttendancePeriod(
+      inTime: normalizeClock(json['in']),
+      outTime: normalizeClock(json['out']),
+      inMethod: _str(json['inMethod']),
+      outMethod: _str(json['outMethod']),
+      inPlace: _str(json['inPlace']),
+      outPlace: _str(json['outPlace']),
+      inElderName: _str(json['inElderName']),
+      outElderName: _str(json['outElderName']),
+      minutes: _int(json['minutes']),
+    );
+  }
+
+  static List<AttendancePeriod> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final r in raw)
+        if (r is Map) AttendancePeriod.fromJson(Map<String, dynamic>.from(r)),
+    ];
+  }
+}
+
 /// 하루치 출퇴근 — 홈 카드의 "오늘"과 월 기록 한 줄이 같은 모양이다.
 class AttendanceDay {
   const AttendanceDay({
@@ -113,6 +167,8 @@ class AttendanceDay {
     this.checkOutPlace,
     this.checkInElderName,
     this.checkOutElderName,
+    this.periods = const [],
+    this.workedMinutes,
   });
 
   /// "YYYY-MM-DD"
@@ -131,6 +187,10 @@ class AttendanceDay {
   /// 어르신 이름만("김순자")
   final String? checkInElderName;
   final String? checkOutElderName;
+
+  /// 하루 구간들(시간순) — 옛 서버는 빈 목록
+  final List<AttendancePeriod> periods;
+  final int? workedMinutes;
 
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
@@ -151,6 +211,8 @@ class AttendanceDay {
       checkOutPlace: _str(json['checkOutPlace']),
       checkInElderName: _str(json['checkInElderName']),
       checkOutElderName: _str(json['checkOutElderName']),
+      periods: AttendancePeriod.listFrom(json['periods']),
+      workedMinutes: _int(json['workedMinutes']),
     );
   }
 }
@@ -286,6 +348,8 @@ class AttendanceRow {
     this.checkOutPlace,
     this.checkInElderName,
     this.checkOutElderName,
+    this.periods = const [],
+    this.workedMinutes,
   });
 
   final String memberId;
@@ -313,8 +377,15 @@ class AttendanceRow {
   final String? checkInElderName;
   final String? checkOutElderName;
 
+  /// 하루 구간들(시간순) — 옛 서버는 빈 목록
+  final List<AttendancePeriod> periods;
+  final int? workedMinutes;
+
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
+
+  /// 사람을 가리키는 값 — personId, 없으면 memberId, 없으면 이름
+  String get personKey => personId ?? (memberId.isNotEmpty ? memberId : name);
 
   /// 이 줄의 어르신 댁 표시("어르신 댁 · 김순자") — HOME이 아니면 null
   String? get homePlaceLine =>
@@ -341,6 +412,8 @@ class AttendanceRow {
       checkOutPlace: _str(json['checkOutPlace']),
       checkInElderName: _str(json['checkInElderName']),
       checkOutElderName: _str(json['checkOutElderName']),
+      periods: AttendancePeriod.listFrom(json['periods']),
+      workedMinutes: _int(json['workedMinutes']),
     );
   }
 }
@@ -354,6 +427,7 @@ class RejectedScan {
     this.method,
     this.place,
     this.elderName,
+    this.personId,
   });
 
   final String memberName;
@@ -366,6 +440,9 @@ class RejectedScan {
   final String? place;
   final String? elderName;
 
+  /// 직원 "12" · 관리자 "admin_3" — 모르면 null(옛 서버)
+  final String? personId;
+
   bool get isHome => method == 'HOME';
 
   factory RejectedScan.fromJson(Map<String, dynamic> json) {
@@ -377,6 +454,7 @@ class RejectedScan {
       method: _str(json['method']),
       place: _str(json['place']),
       elderName: _str(json['elderName']),
+      personId: _str(json['personId']),
     );
   }
 }
@@ -416,6 +494,169 @@ class AttendanceDaily {
             ]
           : const [],
     );
+  }
+}
+
+// ── 관리자 월간(사람별 한 달) ──
+
+/// 한 사람의 하루 — 출퇴근 기록이 있거나 휴가만 있는 날
+class MonthDay {
+  const MonthDay({
+    required this.date,
+    this.inTime,
+    this.outTime,
+    this.inMethod,
+    this.outMethod,
+    this.inPlace,
+    this.outPlace,
+    this.inElderName,
+    this.outElderName,
+    this.periods = const [],
+    this.workedMinutes,
+    this.vacation,
+    this.note,
+  });
+
+  /// "YYYY-MM-DD"
+  final String date;
+  final String? inTime;
+  final String? outTime;
+  final String? inMethod;
+  final String? outMethod;
+  final String? inPlace;
+  final String? outPlace;
+  final String? inElderName;
+  final String? outElderName;
+  final List<AttendancePeriod> periods;
+  final int? workedMinutes;
+  final String? vacation;
+  final String? note;
+
+  bool get hasRecord => inTime != null;
+
+  /// 기록 한 줄에 쓸 구간들 — periods가 없으면(옛 서버) 첫 출근~마지막 퇴근 하나
+  List<AttendancePeriod> get effectivePeriods => periods.isNotEmpty
+      ? periods
+      : [
+          if (inTime != null)
+            AttendancePeriod(
+              inTime: inTime,
+              outTime: outTime,
+              inMethod: inMethod,
+              outMethod: outMethod,
+              inPlace: inPlace,
+              outPlace: outPlace,
+              inElderName: inElderName,
+              outElderName: outElderName,
+            ),
+        ];
+
+  bool get isManual =>
+      inMethod == 'MANUAL' ||
+      outMethod == 'MANUAL' ||
+      periods.any((p) => p.isManual);
+
+  factory MonthDay.fromJson(String date, Map<String, dynamic> json) {
+    return MonthDay(
+      date: date,
+      inTime: normalizeClock(json['in']),
+      outTime: normalizeClock(json['out']),
+      inMethod: _str(json['inMethod']),
+      outMethod: _str(json['outMethod']),
+      inPlace: _str(json['inPlace']),
+      outPlace: _str(json['outPlace']),
+      inElderName: _str(json['inElderName']),
+      outElderName: _str(json['outElderName']),
+      periods: AttendancePeriod.listFrom(json['periods']),
+      workedMinutes: _int(json['workedMinutes']),
+      vacation: _str(json['vacation']),
+      note: _str(json['note']),
+    );
+  }
+}
+
+class MonthMember {
+  const MonthMember({
+    required this.memberId,
+    required this.name,
+    this.personId,
+    this.admin = false,
+    this.position,
+    this.team,
+    this.teams = const [],
+    this.workedDays = 0,
+    this.workedMinutes = 0,
+    this.days = const {},
+  });
+
+  final String memberId;
+  final String name;
+  final String? personId;
+  final bool admin;
+  final String? position;
+  final String? team;
+  final List<String> teams;
+  final int workedDays;
+  final int workedMinutes;
+
+  /// "YYYY-MM-DD" → 그날
+  final Map<String, MonthDay> days;
+
+  String get personKey => personId ?? (memberId.isNotEmpty ? memberId : name);
+
+  factory MonthMember.fromJson(Map<String, dynamic> json) {
+    final rawDays = json['days'];
+    final days = <String, MonthDay>{};
+    if (rawDays is Map) {
+      rawDays.forEach((k, v) {
+        if (v is Map) {
+          days['$k'] = MonthDay.fromJson('$k', Map<String, dynamic>.from(v));
+        }
+      });
+    }
+    final rawTeams = json['teams'];
+    return MonthMember(
+      memberId: _str(json['memberId']) ?? '',
+      name: _str(json['name']) ?? '',
+      personId: _str(json['personId']),
+      admin: json['admin'] == true,
+      position: _str(json['position']),
+      team: _str(json['team']),
+      teams: rawTeams is List ? [for (final t in rawTeams) '$t'] : const [],
+      workedDays: _int(json['workedDays']) ?? 0,
+      workedMinutes: _int(json['workedMinutes']) ?? 0,
+      days: days,
+    );
+  }
+}
+
+class AttendanceMonthly {
+  const AttendanceMonthly({required this.month, required this.members});
+
+  /// "YYYY-MM"
+  final String month;
+  final List<MonthMember> members;
+
+  factory AttendanceMonthly.fromJson(Map<String, dynamic> json) {
+    final members = json['members'];
+    return AttendanceMonthly(
+      month: _str(json['month']) ?? '',
+      members: members is List
+          ? [
+              for (final m in members)
+                if (m is Map)
+                  MonthMember.fromJson(Map<String, dynamic>.from(m)),
+            ]
+          : const [],
+    );
+  }
+
+  /// personId(또는 memberId·이름)로 사람 찾기
+  MonthMember? find(String personKey) {
+    for (final m in members) {
+      if (m.personKey == personKey) return m;
+    }
+    return null;
   }
 }
 

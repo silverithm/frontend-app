@@ -78,7 +78,9 @@ AttendanceResultView homeCheckResultView(HomeCheckResult r) {
     case HomeCheckCode.noHomes:
       return AttendanceResultView(
         title: '위치가 등록된 어르신 댁이 없어요',
-        message: '관리자에게 어르신 주소를 넣어 달라고 하거나, 지금 댁 앞이라면 이 위치를 등록해 주세요.',
+        message: r.canRegister
+            ? '관리자에게 어르신 주소를 넣어 달라고 하거나, 지금 댁 앞이라면 이 위치를 등록해 주세요.'
+            : '관리자에게 어르신 주소를 넣어 달라고 해 주세요.',
         tone: AttendanceTone.warning,
         extraLabel: r.canRegister ? _registerLabel : null,
       );

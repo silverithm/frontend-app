@@ -3,16 +3,20 @@ import 'package:flutter/material.dart';
 import '../models/attendance.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_lines.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../utils/attendance_qr.dart';
+import '../utils/attendance_view.dart';
+import '../widgets/attendance/attendance_edit_sheet.dart';
+import '../widgets/attendance/attendance_today_widgets.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/common/app_empty_state.dart';
-import '../widgets/common/app_tag.dart';
+import '../widgets/common/app_refresh.dart';
 import '../widgets/common/carev_app_bar.dart';
 import '../widgets/seed/seed_button.dart';
+import 'admin_attendance_person_screen.dart';
 
-/// 관리자 "오늘 출퇴근" — 읽기 전용. 수정·월간 표는 웹에서 한다.
+/// 관리자 "출퇴근 현황" — 날짜를 넘겨 가며 보고, 걸러 보고, 시간을 고친다.
 class AdminAttendanceTodayScreen extends StatefulWidget {
   const AdminAttendanceTodayScreen({super.key, this.apiService, this.today});
 
@@ -29,9 +33,17 @@ class AdminAttendanceTodayScreen extends StatefulWidget {
 class _AdminAttendanceTodayScreenState
     extends State<AdminAttendanceTodayScreen> {
   late final ApiService _api = widget.apiService ?? ApiService();
+  late final String _todayKey = widget.today != null
+      ? dateKeyOf(widget.today!)
+      : seoulTodayKey();
+  late String _date = _todayKey;
   AttendanceDaily? _data;
   bool _loading = true;
   bool _failed = false;
+  AttendanceFilter _filter = AttendanceFilter.all;
+
+  bool get _isToday => _date == _todayKey;
+  bool get _isPast => _date.compareTo(_todayKey) < 0;
 
   @override
   void initState() {
@@ -39,28 +51,23 @@ class _AdminAttendanceTodayScreenState
     _load();
   }
 
-  String get _dateKey {
-    final d = widget.today ?? DateTime.now();
-    return '${d.year.toString().padLeft(4, '0')}-'
-        '${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _load() async {
+  Future<void> _load({bool keepData = false}) async {
+    final asked = _date;
     setState(() {
       _loading = true;
       _failed = false;
+      if (!keepData) _data = null;
     });
     try {
-      final res = await _api.getAttendanceDaily(_dateKey);
-      if (!mounted) return;
+      final res = await _api.getAttendanceDaily(asked);
+      if (!mounted || asked != _date) return;
       setState(() {
         _data = AttendanceDaily.fromJson(res);
         _loading = false;
       });
     } catch (e) {
-      debugPrint('[Attendance] 오늘 현황 불러오기 실패: $e');
-      if (!mounted) return;
+      debugPrint('[Attendance] 출퇴근 현황 불러오기 실패: $e');
+      if (!mounted || asked != _date) return;
       setState(() {
         _failed = true;
         _loading = false;
@@ -68,306 +75,228 @@ class _AdminAttendanceTodayScreenState
     }
   }
 
+  void _goTo(String date) {
+    if (date.compareTo(_todayKey) > 0 || date == _date) return;
+    setState(() {
+      _date = date;
+      _filter = AttendanceFilter.all;
+    });
+    _load();
+  }
+
+  Future<void> _pickDate() async {
+    final current = parseDateKey(_date) ?? DateTime.now();
+    final last = parseDateKey(_todayKey) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(last.year - 2),
+      lastDate: last,
+      locale: const Locale('ko', 'KR'),
+      helpText: '날짜 고르기',
+      cancelText: '취소',
+      confirmText: '확인',
+    );
+    if (picked != null) _goTo(dateKeyOf(picked));
+  }
+
+  Future<void> _edit(AttendanceRow row) async {
+    final saved = await AttendanceEditSheet.show(
+      context,
+      api: _api,
+      target: AttendanceEditTarget(
+        memberId: row.memberId.isEmpty ? null : row.memberId,
+        personId: row.personId,
+        name: row.name,
+        date: _date,
+        periods: editablePeriods(
+          row.periods,
+          row.checkInTime,
+          row.checkOutTime,
+        ),
+        checkIn: row.checkInTime,
+        checkOut: row.checkOutTime,
+        note: row.note,
+      ),
+    );
+    if (saved && mounted) _load(keepData: true);
+  }
+
+  Future<void> _openPerson(AttendanceRow row) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AdminAttendancePersonScreen(
+          apiService: _api,
+          personKey: row.personKey,
+          name: row.name,
+          position: row.position,
+          team: row.team,
+          month: parseDateKey(_date) ?? DateTime.now(),
+          today: widget.today,
+        ),
+      ),
+    );
+    if (mounted) _load(keepData: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
     return Scaffold(
       backgroundColor: AppSemanticColors.backgroundCanvas,
-      appBar: const CareVAppBar(title: '오늘 출퇴근'),
-      body: _loading && data == null
-          ? const Center(child: CircularProgressIndicator())
-          : _failed && data == null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '현황을 불러오지 못했어요',
-                    style: AppTypography.bodyLarge.copyWith(
-                      color: AppSemanticColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.space3),
-                  SeedButton(
-                    label: '다시 불러오기',
-                    variant: SeedButtonVariant.neutralWeak,
-                    onPressed: _load,
-                  ),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: _Body(data: data!),
-            ),
+      appBar: const CareVAppBar(title: '출퇴근 현황'),
+      body: Column(
+        children: [
+          const SizedBox(height: AppSpacing.space2),
+          AttendanceDateBar(
+            date: _date,
+            isToday: _isToday,
+            onPrev: () => _goTo(shiftDateKey(_date, -1)),
+            onNext: _isToday ? null : () => _goTo(shiftDateKey(_date, 1)),
+            onPickDate: _pickDate,
+            onToday: () => _goTo(_todayKey),
+          ),
+          Expanded(child: _content(data)),
+        ],
+      ),
     );
   }
-}
 
-/// 사람 줄에 붙일 한 줄 상태
-String attendanceRowStatus(AttendanceRow r) {
-  if (r.vacation != null && !r.hasCheckedIn) return r.vacation!;
-  if (r.hasCheckedOut) return '퇴근';
-  if (r.hasCheckedIn) return '근무 중';
-  return '출근 전';
-}
-
-class _Body extends StatelessWidget {
-  const _Body({required this.data});
-
-  final AttendanceDaily data;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = data.counts;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.space4),
-      children: [
-        Row(
+  Widget _content(AttendanceDaily? data) {
+    if (_loading && data == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_failed && data == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _CountChip(label: '출근', value: c.checkedIn, strong: true),
-            const SizedBox(width: AppSpacing.space2),
-            _CountChip(label: '퇴근', value: c.checkedOut),
-            const SizedBox(width: AppSpacing.space2),
-            _CountChip(label: '아직', value: c.notYet),
-            const SizedBox(width: AppSpacing.space2),
-            _CountChip(label: '휴무', value: c.onVacation),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.space4),
-        if (data.rows.isEmpty)
-          const AppEmptyState(icon: Icons.groups_outlined, title: '표시할 직원이 없어요')
-        else
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.space1),
-            child: Column(
-              children: [for (final r in data.rows) _PersonRow(row: r)],
-            ),
-          ),
-        if (data.rejected.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.space5),
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.space2),
-            child: Text(
-              '오늘 인정되지 않은 시도',
-              style: AppTypography.labelLarge.copyWith(
-                color: AppSemanticColors.textSecondary,
+            Text(
+              '현황을 불러오지 못했어요',
+              style: AppTypography.bodyLarge.copyWith(
+                color: AppSemanticColors.textPrimary,
               ),
             ),
-          ),
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.space1),
-            child: Column(
-              children: [for (final r in data.rejected) _RejectedRow(scan: r)],
+            const SizedBox(height: AppSpacing.space3),
+            SeedButton(
+              label: '다시 불러오기',
+              variant: SeedButtonVariant.neutralWeak,
+              onPressed: _load,
             ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.space4),
-        Text(
-          '시간 고치기와 월간 표는 웹 관리자 화면에서 할 수 있어요.',
-          style: AppTypography.bodySmall.copyWith(
-            color: AppSemanticColors.textTertiary,
+          ],
+        ),
+      );
+    }
+    final d = data!;
+    final counts = countRows(d.rows, date: _date, todayKey: _todayKey);
+    // 보이던 칸이 사라졌으면(고친 뒤 '퇴근 안 찍음'이 0이 되면) 전체로
+    final filters = visibleFilters(counts, isPast: _isPast);
+    final filter = filters.contains(_filter) ? _filter : AttendanceFilter.all;
+    final rows = filterRows(d.rows, filter, date: _date, todayKey: _todayKey);
+    final groups = groupRejected(d.rejected, d.rows);
+    return Column(
+      children: [
+        AttendanceFilterChips(
+          counts: counts,
+          selected: filter,
+          isPast: _isPast,
+          onSelect: (f) => setState(() => _filter = f),
+        ),
+        Expanded(
+          child: AppRefreshIndicator(
+            onRefresh: () => _load(keepData: true),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space4,
+                AppSpacing.space1,
+                AppSpacing.space4,
+                AppSpacing.space6,
+              ),
+              children: [
+                if (d.rows.isEmpty)
+                  const AppEmptyState(
+                    icon: Icons.groups_outlined,
+                    title: '표시할 직원이 없어요',
+                  )
+                else if (rows.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.space8),
+                    child: AppEmptyState(
+                      icon: Icons.filter_list_rounded,
+                      title: '이 조건에 맞는 직원이 없어요',
+                    ),
+                  )
+                else
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: AppLines.between([
+                        for (final r in rows) _personRow(r, d),
+                      ]),
+                    ),
+                  ),
+                if (_isPast &&
+                    filter == AttendanceFilter.missed &&
+                    rows.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.space3),
+                    child: Text(
+                      '지난 날에 퇴근이 없으면 ‘근무 중’ 대신 ‘퇴근 안 찍음’으로 보여요. ‘고치기’를 누르면 그 자리에서 시간을 넣어요.',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppSemanticColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                if (groups.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.space5),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: AppSpacing.space1,
+                      bottom: AppSpacing.space2,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        rejectedHeader(groups),
+                        style: AppTypography.labelLarge.copyWith(
+                          color: AppSemanticColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: AppLines.between([
+                        for (final g in groups)
+                          RejectedGroupRow(
+                            group: g,
+                            onAddTime: g.canAddTime
+                                ? () => _edit(g.row!)
+                                : null,
+                          ),
+                      ]),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ],
     );
   }
-}
 
-class _CountChip extends StatelessWidget {
-  const _CountChip({
-    required this.label,
-    required this.value,
-    this.strong = false,
-  });
-
-  final String label;
-  final int value;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Semantics(
-        label: '$label $value명',
-        excludeSemantics: true,
-        child: AppCard(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.space3,
-            horizontal: AppSpacing.space2,
-          ),
-          child: Column(
-            children: [
-              Text(
-                '$value',
-                style: AppTypography.heading4.copyWith(
-                  color: strong
-                      ? AppSemanticColors.interactivePrimaryDefault
-                      : AppSemanticColors.textPrimary,
-                ),
-              ),
-              Text(
-                label,
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppSemanticColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PersonRow extends StatelessWidget {
-  const _PersonRow({required this.row});
-
-  final AttendanceRow row;
-
-  @override
-  Widget build(BuildContext context) {
-    final sub = [
-      if (row.team != null) row.team!,
-      if (row.position != null) row.position!,
-    ].join(' · ');
-    final times = row.hasCheckedIn
-        ? '${row.checkInTime} → ${row.checkOutTime ?? '--:--'}'
-        : '';
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.space4,
-          vertical: AppSpacing.space2,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          row.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodyLarge.copyWith(
-                            color: AppSemanticColors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (row.admin) ...[
-                        const SizedBox(width: AppSpacing.space1_5),
-                        const AppTag(label: '관리자'),
-                      ],
-                    ],
-                  ),
-                  if (sub.isNotEmpty)
-                    Text(
-                      sub,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppSemanticColors.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  attendanceRowStatus(row),
-                  style: AppTypography.labelLarge.copyWith(
-                    color: row.hasCheckedIn
-                        ? AppSemanticColors.interactivePrimaryDefault
-                        : AppSemanticColors.textTertiary,
-                  ),
-                ),
-                if (times.isNotEmpty)
-                  Text(
-                    times,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppSemanticColors.textSecondary,
-                    ),
-                  ),
-                if (row.homePlaceLine != null)
-                  Text(
-                    row.homePlaceLine!,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppSemanticColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "어르신 댁 · 김순자 댁에서 320m" — 이름은 서버의 elderName으로 만든다
-String _homeRejectReason(RejectedScan scan) {
-  final label = homePlaceLabel('HOME', scan.place, scan.elderName)!;
-  final d = scan.distanceM == null ? '' : ' ${distanceLabel(scan.distanceM!)}';
-  final isNamed = label != '어르신 댁';
-  return isNamed ? '$label 댁에서$d' : '어르신 댁 · 댁에서$d';
-}
-
-class _RejectedRow extends StatelessWidget {
-  const _RejectedRow({required this.scan});
-
-  final RejectedScan scan;
-
-  @override
-  Widget build(BuildContext context) {
-    final reason = switch (scan.code) {
-      QrCheckCode.outOfRange when scan.isHome => _homeRejectReason(scan),
-      QrCheckCode.outOfRange =>
-        scan.distanceM == null
-            ? '센터 밖'
-            : '센터 밖 ${distanceLabel(scan.distanceM!)}',
-      QrCheckCode.lowAccuracy => '위치 부정확',
-      QrCheckCode.badQr => '잘못된 QR',
-      QrCheckCode.siteNotSet => '센터 위치 없음',
-      _ => '인정 안 됨',
-    };
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.space4,
-          vertical: AppSpacing.space2,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 1,
-              child: Text(
-                scan.memberName,
-                style: AppTypography.bodyMedium.copyWith(
-                  color: AppSemanticColors.textPrimary,
-                ),
-              ),
-            ),
-            Flexible(
-              flex: 2,
-              child: Text(
-                '${clockLabel(scan.time)} · $reason',
-                textAlign: TextAlign.end,
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppSemanticColors.statusErrorText,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _personRow(AttendanceRow r, AttendanceDaily d) {
+    final status = statusOfRow(r, date: _date, todayKey: _todayKey);
+    return AttendancePersonRow(
+      row: r,
+      status: status,
+      isPast: _isPast,
+      attempts: r.hasCheckedIn ? 0 : rejectedCountFor(r, d.rejected),
+      onTap: () => _openPerson(r),
+      onFix: status == AttendanceStatus.missed ? () => _edit(r) : null,
     );
   }
 }

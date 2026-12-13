@@ -118,11 +118,11 @@ class MenuScreen extends StatelessWidget {
           label: '결재 양식 관리',
           onTap: () => _push(context, const AdminApprovalTemplateScreen()),
         ),
-      // QR 출퇴근 — 관리자는 오늘 현황을 읽기만 한다(고치기·월간 표는 웹)
+      // QR 출퇴근 — 관리자는 날짜별 현황을 보고 시간을 고친다(월간 표·엑셀은 웹)
       if (isAdmin)
         _MenuItem(
           icon: Icons.how_to_reg_outlined,
-          label: '오늘 출퇴근',
+          label: '출퇴근 현황',
           description: '직원별 출근·퇴근 현황',
           onTap: () => _push(context, const AdminAttendanceTodayScreen()),
         ),
