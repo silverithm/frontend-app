@@ -129,7 +129,8 @@ class _CarevDocViewState extends State<CarevDocView> {
             if (isAllowedDocNavigation(req.url, isMainFrame: req.isMainFrame)) {
               return NavigationDecision.navigate;
             }
-            _openExternal(req.url);
+            // 문서 안 iframe 등 하위 프레임이 시키는 이동으로 브라우저가 저절로 열리면 안 된다
+            if (req.isMainFrame) _openExternal(req.url);
             return NavigationDecision.prevent;
           },
           onWebResourceError: (e) {
@@ -170,6 +171,8 @@ class _CarevDocViewState extends State<CarevDocView> {
     final msg = parseCarevDocMessage(m.message);
     switch (msg) {
       case CarevDocReady():
+        // 이미 준비됐는데 또 ready가 오면 페이지가 다시 열린 것(웹뷰 프로세스 재시작 등) — 쓰던 최신 글로 다시 채운다
+        if (_ready) _pendingRetryPayload = widget.payloadForRetry?.call();
         _ready = true;
         _timeout?.cancel();
         // 못 열었다고 봤어도 늦게라도 준비되면 되살린다
@@ -223,11 +226,15 @@ class _CarevDocViewState extends State<CarevDocView> {
   }
 
   void _setField(String key, String value) {
-    _controller?.runJavaScript(carevDocSetFieldScript(key, value));
+    _controller
+        ?.runJavaScript(carevDocSetFieldScript(key, value))
+        .catchError((Object e) => debugPrint('[CarevDoc] 칸 채우기 실패: $e'));
   }
 
   void _find(String text) {
-    _controller?.runJavaScript(carevDocFindScript(text));
+    _controller
+        ?.runJavaScript(carevDocFindScript(text))
+        .catchError((Object e) => debugPrint('[CarevDoc] 찾기 실패: $e'));
   }
 
   @override

@@ -141,7 +141,11 @@ class CarevDocToast extends CarevDocMessage {
 }
 
 /// 모르는 모양이면 null — 앱이 조용히 무시한다
+/// 채널 메시지 한 건의 글자 수 상한 — 위조·오작동으로 터무니없이 큰 글이 와도 읽지 않는다(서버 문서 한도보다 넉넉히)
+const int maxDocMessageChars = 8 * 1024 * 1024;
+
 CarevDocMessage? parseCarevDocMessage(String raw) {
+  if (raw.length > maxDocMessageChars) return null;
   Object? d;
   try {
     d = json.decode(raw);

@@ -427,4 +427,9 @@ void main() {
     expect(ok('https://evil.example/', main: false), isFalse);
     expect(ok('about:blank', main: false), isTrue);
   });
+
+  test('채널 메시지가 터무니없이 크면 읽지 않는다', () {
+    final big = '{"type":"change","html":"${'a' * (maxDocMessageChars + 1)}"}';
+    expect(parseCarevDocMessage(big), isNull);
+  });
 }

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_app/models/approval.dart';
 import 'package:frontend_app/providers/approval_provider.dart';
@@ -394,6 +393,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(_view!.payload['html'], contains('<th>제목</th>'));
       expect(mem.map, isEmpty);
+    });
+
+    testWidgets('제목만 고쳐도 자동 저장되고, 달력은 겹쳐 뜨지 않는다', (tester) async {
+      final api = _FakeApi();
+      await pumpCompose(tester, api: api, backups: DocBackupStore(_Mem()));
+      await typeTitle(tester, '제목만');
+      await tester.pump(const Duration(seconds: 2));
+      expect(api.calls, ['create-draft']);
+      _view!.onPickDate!('a', '2026-12-14');
+      _view!.onPickDate!('a', '2026-12-14');
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    testWidgets('충돌 뒤 다른 곳 글을 불러오면 폰 백업도 정리된다', (tester) async {
+      final mem = _Mem();
+      final api = _FakeApi();
+      await pumpCompose(tester, api: api, backups: DocBackupStore(mem));
+      _edit('<p>내 글</p>');
+      await tester.pump(const Duration(seconds: 2));
+      api.updateFailure = ApiException(
+        '다른 곳에서 먼저 고쳤어요',
+        409,
+        code: 'DOC_CONFLICT',
+        extra: {'serverRev': 5},
+      );
+      api.detail = {
+        'approval': {
+          'id': 77,
+          'docRev': 5,
+          'templateId': 3,
+          'title': '남의 제목',
+          'formData': {'__v': 1, '__doc': '<p>다른 곳 글</p>'},
+          'createdAt': '2026-12-14T09:00:00',
+          'updatedAt': '2026-12-14T09:00:00',
+        },
+      };
+      _edit('<p>내 글 2</p>');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다른 곳 글 불러오기').last);
+      await tester.pumpAndSettle();
+      expect(mem.map.keys.where((k) => k.startsWith('carev-doc:')), isEmpty);
+      expect(find.text('남의 제목'), findsOneWidget);
     });
 
     testWidgets('날짜 칸 — 범위 밖 날짜(1990-01-01)가 와도 달력이 죽지 않는다', (tester) async {

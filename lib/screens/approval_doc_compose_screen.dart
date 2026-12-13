@@ -166,6 +166,8 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
           );
           _docRev = d.docRev ?? _docRev;
         }
+        // 본문이 가려져 온 임시저장을 빈 양식으로 열면 덮어쓸 수 있다
+        if (d.isDocBlocked) throw Exception('문서를 불러오지 못했어요');
         _baseHtml = d.docHtml ?? _templateHtml;
         _savedHtml = _baseHtml;
       } else {
@@ -247,7 +249,20 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     }
   }
 
+  bool _titleChanged = false;
+  bool _picking = false;
+
   Future<void> _onPickDate(String key, String? value) async {
+    if (_picking || !mounted) return; // 달력이 겹겹이 뜨지 않게
+    _picking = true;
+    try {
+      await _pickDate(key, value);
+    } finally {
+      _picking = false;
+    }
+  }
+
+  Future<void> _pickDate(String key, String? value) async {
     final now = DateTime.now();
     final first = DateTime(now.year - 5);
     final last = DateTime(now.year + 5, 12, 31);
@@ -310,7 +325,9 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     final a = res['approval'];
     final src = a is Map ? Map<String, dynamic>.from(a) : res;
     final r = src['docRev'];
-    return r is num ? r.toInt() : _docRev;
+    if (r is num) return r.toInt();
+    final parsed = int.tryParse('$r');
+    return parsed ?? _docRev;
   }
 
   int? _idOf(Map<String, dynamic> res) {
@@ -355,6 +372,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
       _docRev = _revOf(res) ?? _docRev;
     }
     _savedHtml = html;
+    _titleChanged = false;
     return true;
   }
 
@@ -364,7 +382,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     setState(() => _saveState = _SaveState.saving);
     try {
       final html = await _currentHtml();
-      if (_savedHtml != null && html == _savedHtml) {
+      if (_savedHtml != null && html == _savedHtml && !_titleChanged) {
         if (mounted) setState(() => _saveState = _SaveState.saved);
         return;
       }
@@ -436,7 +454,9 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
       );
       final html = d.docHtml;
       if (html == null) throw Exception('본문이 없어요');
+      await _backups.remove(_backupKey); // 포기한 글이 다시 되살아나지 않게
       if (!mounted) return;
+      if (d.title.trim().isNotEmpty) _title.text = d.title;
       setState(() {
         _docRev = d.docRev ?? _docRev;
         _html = html;
@@ -493,6 +513,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     setState(() => _busy = true);
     try {
       await _settleAutosave();
+      if (!mounted || _conflict) return; // 자동저장이 충돌로 끝났으면 충돌 창이 먼저
       final html = await _currentHtml();
       await _saveDraftToServer(html, title: _title.text.trim());
       await _backups.remove(_backupKey);
@@ -521,6 +542,7 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
     setState(() => _busy = true);
     try {
       await _settleAutosave();
+      if (!mounted || _conflict) return;
       final html = await _currentHtml();
       // 이어쓰는 임시저장·불러온 글은 편집을 안 했어도 양식과 다르면 '쓴 글'이다
       final started =
@@ -701,7 +723,10 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
                   controller: _title,
                   placeholder: '결재 제목을 입력하세요',
                   onChanged: (_) {
-                    if (_everChanged) _flushBackupLater();
+                    // 제목만 고쳐도 저장·백업 대상이다
+                    _titleChanged = true;
+                    _everChanged = true;
+                    _onChange(_html, true);
                   },
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? '결재 제목을 입력해주세요' : null,
@@ -751,11 +776,6 @@ class _ApprovalDocComposeScreenState extends State<ApprovalDocComposeScreen>
         if (!keyboardOpen) _bottomBar(),
       ],
     );
-  }
-
-  void _flushBackupLater() {
-    _backupTimer?.cancel();
-    _backupTimer = Timer(widget.backupDelay, _flushBackup);
   }
 
   Widget _conflictBanner() => Container(
