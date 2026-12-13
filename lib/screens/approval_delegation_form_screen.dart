@@ -253,26 +253,18 @@ class _ApprovalDelegationFormScreenState
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space2),
-                Semantics(
+                _ScopeOption(
+                  label: '모든 결재 (대결)',
+                  hint: '내가 자리를 비운 동안 모든 결재를 대신해요',
                   selected: !_templateScope,
-                  child: SeedButton(
-                    label: '모든 결재 (대결)',
-                    variant: _templateScope
-                        ? SeedButtonVariant.neutralWeak
-                        : SeedButtonVariant.brandSolid,
-                    onPressed: () => setState(() => _templateScope = false),
-                  ),
+                  onTap: () => setState(() => _templateScope = false),
                 ),
                 const SizedBox(height: AppSpacing.space2),
-                Semantics(
+                _ScopeOption(
+                  label: '이 양식만 (위임전결)',
+                  hint: '고른 양식의 결재만 대신해요',
                   selected: _templateScope,
-                  child: SeedButton(
-                    label: '이 양식만 (위임전결)',
-                    variant: _templateScope
-                        ? SeedButtonVariant.brandSolid
-                        : SeedButtonVariant.neutralWeak,
-                    onPressed: () => setState(() => _templateScope = true),
-                  ),
+                  onTap: () => setState(() => _templateScope = true),
                 ),
                 if (_templateScope)
                   SeedListCell(
@@ -285,11 +277,14 @@ class _ApprovalDelegationFormScreenState
             ),
           ),
           const SizedBox(height: AppSpacing.space4),
-          SeedTextField(
-            label: '사유 (선택)',
-            placeholder: '예: 연차 휴가',
-            controller: _reason,
-            maxLength: 200,
+          // 회색 입력칸이 회색 바탕에 묻히지 않게 흰 카드 안에 둔다
+          AppCard(
+            child: SeedTextField(
+              label: '사유 (선택)',
+              placeholder: '예: 연차 휴가',
+              controller: _reason,
+              maxLength: 200,
+            ),
           ),
           const SizedBox(height: AppSpacing.space5),
           SeedButton(
@@ -300,6 +295,90 @@ class _ApprovalDelegationFormScreenState
             onPressed: _saving ? null : _save,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 맡길 범위 고르기 — 고른 쪽은 연한 틸 바탕 + 틸 테두리 + 체크. 제출 단추와 다르게 보이도록 라디오 카드로.
+class _ScopeOption extends StatelessWidget {
+  const _ScopeOption({
+    required this.label,
+    required this.hint,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String hint;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      button: true,
+      label: '$label. $hint',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppBorderRadius.control),
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.space3,
+            vertical: AppSpacing.space3,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppSemanticColors.brandWeak
+                : AppSemanticColors.surfaceDefault,
+            border: Border.all(
+              color: selected
+                  ? AppSemanticColors.brandDefault
+                  : AppSemanticColors.borderDefault,
+              width: selected ? 2 : 1,
+            ),
+            borderRadius: BorderRadius.circular(AppBorderRadius.control),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 22,
+                color: selected
+                    ? AppSemanticColors.brandDefault
+                    : AppSemanticColors.iconSubtle,
+              ),
+              const SizedBox(width: AppSpacing.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTypography.labelLarge.copyWith(
+                        color: AppSemanticColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      hint,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppSemanticColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

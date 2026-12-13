@@ -86,23 +86,52 @@ class ApprovalLineStepper extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < columns.length; i++)
-            Expanded(
-              child: Column(
-                children: [
-                  for (var k = 0; k < columns[i].length; k++) ...[
-                    if (k > 0) const SizedBox(height: AppSpacing.space2),
-                    // 이어지는 선은 묶음의 첫 사람 줄에만 — 아래 사람 줄은 허공으로 뻗지 않게
-                    _StepColumn(
-                      node: columns[i][k],
-                      lineLeft: (i == 0 || k > 0) ? null : columns[i][k].reached,
-                      lineRight: (i == columns.length - 1 || k > 0)
-                          ? null
-                          : columns[i + 1].any((n) => n.reached),
-                    ),
-                  ],
-                ],
-              ),
+            Expanded(child: _buildColumn(columns, i)),
+        ],
+      ),
+    );
+  }
+
+  /// 한 칸 — 병렬 묶음(2명 이상)이면 연한 바탕과 '함께 결재 · N명 중 M명 완료' 한 줄로 묶는다
+  Widget _buildColumn(List<List<_Node>> columns, int i) {
+    final group = columns[i];
+    final people = Column(
+      children: [
+        for (var k = 0; k < group.length; k++) ...[
+          if (k > 0) const SizedBox(height: AppSpacing.space2),
+          // 이어지는 선은 묶음의 첫 사람 줄에만 — 아래 사람 줄은 허공으로 뻗지 않게
+          _StepColumn(
+            node: group[k],
+            lineLeft: (i == 0 || k > 0) ? null : group[k].reached,
+            lineRight: (i == columns.length - 1 || k > 0)
+                ? null
+                : columns[i + 1].any((n) => n.reached),
+          ),
+        ],
+      ],
+    );
+    if (group.length < 2) return people;
+    final done = group.where((n) => n.state == _StepState.done).length;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.space1,
+        vertical: AppSpacing.space2,
+      ),
+      decoration: BoxDecoration(
+        color: AppSemanticColors.brandWeak.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(AppBorderRadius.control),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '함께 결재 · ${group.length}명 중 $done명 완료',
+            textAlign: TextAlign.center,
+            style: AppTypography.labelSmall.copyWith(
+              color: AppSemanticColors.brandWeakForeground,
             ),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          people,
         ],
       ),
     );

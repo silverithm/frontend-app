@@ -273,18 +273,33 @@ class _DelegationCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.space2),
-              Text(
-                d.status,
-                style: AppTypography.labelStrong.copyWith(
-                  color: active
-                      ? AppSemanticColors.brandWeakForeground
-                      : d.isRevoked
-                      ? AppSemanticColors.statusErrorText
-                      : AppSemanticColors.textTertiary,
+              if (onRevoke != null)
+                // 글자 단추 — 터치 영역만 48px로 넓히고 겉모습은 가볍게
+                TextButton(
+                  onPressed: onRevoke,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(
+                      AppSpacing.minTouchTarget,
+                      AppSpacing.minTouchTarget,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.space2,
+                    ),
+                    foregroundColor: AppSemanticColors.statusErrorText,
+                  ),
+                  child: Text('철회', style: AppTypography.labelLarge),
                 ),
-              ),
             ],
+          ),
+          Text(
+            d.status,
+            style: AppTypography.labelStrong.copyWith(
+              color: active
+                  ? AppSemanticColors.brandWeakForeground
+                  : d.isRevoked
+                  ? AppSemanticColors.statusErrorText
+                  : AppSemanticColors.textTertiary,
+            ),
           ),
           const SizedBox(height: AppSpacing.space1),
           Text(
@@ -306,17 +321,6 @@ class _DelegationCard extends StatelessWidget {
                 color: AppSemanticColors.textTertiary,
               ),
             ),
-          if (onRevoke != null) ...[
-            const SizedBox(height: AppSpacing.space2),
-            Align(
-              alignment: Alignment.centerRight,
-              child: SeedButton(
-                label: '철회',
-                variant: SeedButtonVariant.neutralWeak,
-                onPressed: onRevoke,
-              ),
-            ),
-          ],
         ],
       ),
     );
