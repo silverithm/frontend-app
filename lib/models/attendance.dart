@@ -55,9 +55,8 @@ int? _int(Object? v) {
 }
 
 double? _double(Object? v) {
-  if (v is num) return v.toDouble();
-  if (v is String) return double.tryParse(v);
-  return null;
+  final d = v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+  return d != null && d.isFinite ? d : null;
 }
 
 String? _str(Object? v) {
@@ -854,14 +853,20 @@ class HomeLocations {
 
 /// 센터 위치·반경 — 지도에 센터 원을 그릴 때 쓴다
 class AttendanceSite {
-  const AttendanceSite({this.latitude, this.longitude, this.radiusM, this.label});
+  const AttendanceSite({
+    this.latitude,
+    this.longitude,
+    this.radiusM,
+    this.label,
+  });
 
   final double? latitude;
   final double? longitude;
   final int? radiusM;
   final String? label;
 
-  bool get hasPoint => latitude != null && longitude != null && (radiusM ?? 0) > 0;
+  bool get hasPoint =>
+      latitude != null && longitude != null && (radiusM ?? 0) > 0;
 
   factory AttendanceSite.fromJson(Map<String, dynamic> json) {
     return AttendanceSite(

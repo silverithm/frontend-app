@@ -33,10 +33,11 @@ class AdminAttendanceTodayScreen extends StatefulWidget {
 class _AdminAttendanceTodayScreenState
     extends State<AdminAttendanceTodayScreen> {
   late final ApiService _api = widget.apiService ?? ApiService();
-  late final String _todayKey = widget.today != null
-      ? dateKeyOf(widget.today!)
-      : seoulTodayKey();
+  // 자정을 넘겨도 굳지 않게 getter
+  String get _todayKey =>
+      widget.today != null ? dateKeyOf(widget.today!) : seoulTodayKey();
   late String _date = _todayKey;
+  int _loadSeq = 0;
   AttendanceDaily? _data;
   bool _loading = true;
   bool _failed = false;
@@ -53,6 +54,7 @@ class _AdminAttendanceTodayScreenState
 
   Future<void> _load({bool keepData = false}) async {
     final asked = _date;
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _failed = false;
@@ -60,14 +62,14 @@ class _AdminAttendanceTodayScreenState
     });
     try {
       final res = await _api.getAttendanceDaily(asked);
-      if (!mounted || asked != _date) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _data = AttendanceDaily.fromJson(res);
         _loading = false;
       });
     } catch (e) {
       debugPrint('[Attendance] 출퇴근 현황 불러오기 실패: $e');
-      if (!mounted || asked != _date) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _failed = true;
         _loading = false;
@@ -85,18 +87,23 @@ class _AdminAttendanceTodayScreenState
   }
 
   Future<void> _pickDate() async {
-    final current = parseDateKey(_date) ?? DateTime.now();
     final last = parseDateKey(_todayKey) ?? DateTime.now();
+    final first = DateTime(last.year - 2, last.month, last.day);
+    var current = parseDateKey(_date) ?? last;
+    // 2년 넘게 뒤로 갔어도 달력이 터지지 않게 범위 안으로
+    if (current.isBefore(first)) current = first;
+    if (current.isAfter(last)) current = last;
     final picked = await showDatePicker(
       context: context,
       initialDate: current,
-      firstDate: DateTime(last.year - 2),
+      firstDate: first,
       lastDate: last,
       locale: const Locale('ko', 'KR'),
       helpText: '날짜 고르기',
       cancelText: '취소',
       confirmText: '확인',
     );
+    if (!mounted) return;
     if (picked != null) _goTo(dateKeyOf(picked));
   }
 

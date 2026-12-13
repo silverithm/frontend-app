@@ -92,7 +92,10 @@ class _AttendanceEditSheetState extends State<AttendanceEditSheet> {
 
   Future<void> _pick(int row, bool isIn) async {
     final current = isIn ? _rows[row].inTime : _rows[row].outTime;
-    final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(current);
+    // "24:00" 같은 값은 시계가 못 받는다(assertion) — 범위 밖이면 9시로
+    final m = isValidClock(current)
+        ? RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(current)
+        : null;
     final initial = m == null
         ? const TimeOfDay(hour: 9, minute: 0)
         : TimeOfDay(
@@ -148,6 +151,7 @@ class _AttendanceEditSheetState extends State<AttendanceEditSheet> {
   Future<void> _save() async {
     final check = checkEditPeriods(_rows);
     if (check.isEmpty && !_hadAnything) return;
+    if (!check.canSave) return;
     // 메모: 건드리지 않았으면(원래 비었고 그대로 비어 있으면) 보내지 않아 유지한다
     final text = _note.text.trim();
     final original = widget.target.note ?? '';
@@ -186,9 +190,10 @@ class _AttendanceEditSheetState extends State<AttendanceEditSheet> {
   @override
   Widget build(BuildContext context) {
     final t = widget.target;
-    final warnings = editWarnings(checkEditPeriods(_rows));
+    final check = checkEditPeriods(_rows);
+    final warnings = editWarnings(check);
     final canSave =
-        !_saving && (_hadAnything || !checkEditPeriods(_rows).isEmpty);
+        !_saving && check.canSave && (_hadAnything || !check.isEmpty);
     return AppSheetFrame(
       title: '출퇴근 시간 고치기',
       actions: AppSheetActions(

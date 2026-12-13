@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/attendance.dart';
 import '../services/api_service.dart';
 import '../services/attendance_location.dart';
+import '../utils/attendance_view.dart';
 
 /// 스캔 한 번의 끝 — 시트가 이걸 보고 그린다.
 sealed class AttendanceScanOutcome {
@@ -132,15 +133,18 @@ class AttendanceProvider extends ChangeNotifier {
   }
 
   /// 월 기록 — 날짜 내림차순(최근이 위)
+  int _recordsSeq = 0;
+
   Future<void> loadMonth(DateTime month) async {
     final key = monthKey(month);
+    final seq = ++_recordsSeq;
     _recordsMonth = key;
     _recordsStatus = AttendanceLoadStatus.loading;
     notifyListeners();
     try {
       final res = await _api.getMyAttendance(key);
       // 그사이 다른 달로 넘겼으면 이 응답은 버린다
-      if (_recordsMonth != key) return;
+      if (seq != _recordsSeq) return;
       final me = MyAttendance.fromJson(res);
       _records = [...me.records]..sort((a, b) => b.date.compareTo(a.date));
       if (me.today != null) _today = me.today;
@@ -149,7 +153,7 @@ class AttendanceProvider extends ChangeNotifier {
       _recordsStatus = AttendanceLoadStatus.loaded;
     } catch (e) {
       debugPrint('[Attendance] 월 기록 불러오기 실패: $e');
-      if (_recordsMonth != key) return;
+      if (seq != _recordsSeq) return;
       _recordsStatus = AttendanceLoadStatus.error;
     }
     notifyListeners();
@@ -287,7 +291,9 @@ class AttendanceProvider extends ChangeNotifier {
 
   void _applyHomeToToday(HomeCheckResult r) {
     final prev = _today;
-    final date = prev?.date ?? '';
+    final date = (prev?.date.isNotEmpty ?? false)
+        ? prev!.date
+        : seoulTodayKey();
     if (r.code == HomeCheckCode.checkIn) {
       _today = AttendanceDay(
         date: date,
@@ -317,7 +323,9 @@ class AttendanceProvider extends ChangeNotifier {
   /// 출근·퇴근이 기록된 결과는 카드를 바로 맞춘다(서버를 다시 부르지 않아도).
   void _applyToToday(QrCheckResult r) {
     final prev = _today;
-    final date = prev?.date ?? '';
+    final date = (prev?.date.isNotEmpty ?? false)
+        ? prev!.date
+        : seoulTodayKey();
     if (r.code == QrCheckCode.checkIn) {
       _today = AttendanceDay(
         date: date,

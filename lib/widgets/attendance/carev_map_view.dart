@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -40,6 +41,9 @@ class _CarevMapViewState extends State<CarevMapView> {
   bool _failed = false;
   Timer? _timeout;
 
+  /// 마지막으로 보낸 내용(JSON) — 같으면 다시 보내지 않아 지도가 제멋대로 다시 맞춰지지 않는다
+  String? _lastJson;
+
   bool get _useWebView => CarevMapView.debugBuilder == null;
 
   @override
@@ -57,6 +61,7 @@ class _CarevMapViewState extends State<CarevMapView> {
   void _start() {
     _ready = false;
     _failed = false;
+    _lastJson = null;
     _timeout?.cancel();
     final c = _controller ??= WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -66,6 +71,14 @@ class _CarevMapViewState extends State<CarevMapView> {
         NavigationDelegate(
           // 로딩이 끝났는데 'ready'가 안 와도(옛 캐시 등) 한 번은 보내 본다 — 페이지가 줄에서 읽어 간다
           onPageFinished: (_) => _push(),
+          // 지도 페이지 밖으로는 못 간다 — JS 채널이 붙은 채 남의 사이트로 가면 안 된다
+          onNavigationRequest: (req) {
+            if (isAllowedMapNavigation(req.url, isMainFrame: req.isMainFrame)) {
+              return NavigationDecision.navigate;
+            }
+            _openExternal(req.url);
+            return NavigationDecision.prevent;
+          },
           onWebResourceError: (e) {
             debugPrint('[CarevMap] 로드 실패: ${e.description}');
             if (e.isForMainFrame ?? true) _fail();
@@ -84,13 +97,26 @@ class _CarevMapViewState extends State<CarevMapView> {
     setState(() => _failed = true);
   }
 
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('[CarevMap] 외부 링크 열기 실패: $e');
+    }
+  }
+
   void _onMessage(JavaScriptMessage m) {
+    if (!mounted) return;
     final msg = parseCarevMapMessage(m.message);
     switch (msg) {
       case CarevMapReady():
         _ready = true;
         _timeout?.cancel();
-        _push();
+        // 못 열었다고 봤어도 늦게라도 준비되면 되살린다
+        if (_failed) setState(() => _failed = false);
+        _push(force: true);
       case CarevMapSelect(:final id):
         widget.onSelect?.call(id);
       case null:
@@ -98,12 +124,15 @@ class _CarevMapViewState extends State<CarevMapView> {
     }
   }
 
-  Future<void> _push() async {
+  Future<void> _push({bool force = false}) async {
     final p = widget.payload;
     final c = _controller;
     if (p == null || c == null || _failed) return;
+    final script = carevMapShowScript(p);
+    if (!force && script == _lastJson) return;
+    _lastJson = script;
     try {
-      await c.runJavaScript(carevMapShowScript(p));
+      await c.runJavaScript(script);
     } catch (e) {
       debugPrint('[CarevMap] 내용 보내기 실패: $e');
     }
@@ -112,10 +141,8 @@ class _CarevMapViewState extends State<CarevMapView> {
   @override
   void didUpdateWidget(CarevMapView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.payload, widget.payload) &&
-        !mapEquals(old.payload, widget.payload)) {
-      _push();
-    }
+    // 빌드마다 새 Map이 와도 내용(JSON)이 같으면 보내지 않는다
+    if (_useWebView && !identical(old.payload, widget.payload)) _push();
   }
 
   void _retry() {

@@ -313,7 +313,9 @@ class AttendancePersonRow extends StatelessWidget {
         return (
           word: word,
           time: multi
-              ? formatWorked(row.workedMinutes)
+              ? (formatWorked(workedOr(row.workedMinutes, periods)).isEmpty
+                    ? '–'
+                    : formatWorked(workedOr(row.workedMinutes, periods)))
               : spanText(row.checkInTime, row.checkOutTime),
           sub: multi ? periodsText(periods) : place,
           color: AppSemanticColors.textPrimary,

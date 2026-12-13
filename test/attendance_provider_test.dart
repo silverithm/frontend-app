@@ -137,4 +137,12 @@ void main() {
     expect(p.today, isNull);
     expect(p.todayStatus, AttendanceLoadStatus.idle);
   });
+
+  test('첫 출근 직후 오늘 줄에 서울 오늘 날짜가 채워진다(빈 문자열이 아니다)', () async {
+    final api = FakeAttendanceApi();
+    final p = make(api, FakeLocationReader(okFix()));
+    await p.submitScan(url);
+    expect(p.today!.date, isNotEmpty);
+    expect(p.today!.date, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+  });
 }

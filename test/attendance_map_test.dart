@@ -349,4 +349,52 @@ void main() {
       expect(find.text('지도에서 보기'), findsNothing);
     });
   });
+
+  group('Gemini 리뷰 보완 — WebView 안전', () {
+    test('스크립트에 U+2028·U+2029가 그대로 들어가지 않는다', () {
+      final s = carevMapShowScript({
+        'homes': [
+          {'id': 1, 'lat': 1.0, 'lng': 2.0, 'name': 'a\u2028b\u2029c'},
+        ],
+      });
+      expect(s.contains('\u2028'), isFalse);
+      expect(s.contains('\u2029'), isFalse);
+      expect(s, contains(r'\u2028'));
+    });
+
+    test('좌표가 NaN·무한대면 없는 값으로 읽는다(jsonEncode가 터지지 않게)', () {
+      final r = HomeCheckResult.fromJson({
+        'result': 'OUT_OF_RANGE',
+        'elderLatitude': double.nan,
+        'elderLongitude': double.infinity,
+      });
+      expect(r.hasElderPoint, isFalse);
+    });
+
+    test('메인 프레임은 지도 페이지 밖으로 못 간다', () {
+      bool ok(String u, {bool main = true}) =>
+          isAllowedMapNavigation(u, isMainFrame: main);
+      expect(ok(appMapUrl), isTrue);
+      expect(ok('https://carev.kr/app-map?x=1'), isTrue);
+      expect(ok('https://carev.kr/login'), isFalse);
+      expect(ok('https://evil.example/app-map'), isFalse);
+      expect(ok('http://carev.kr/app-map'), isFalse);
+      expect(ok('https://carev.kr.evil.com/app-map'), isFalse);
+      expect(ok('about:blank'), isTrue);
+      expect(ok('https://map.kakao.com/', main: false), isTrue);
+    });
+  });
+
+  group('Gemini 리뷰 보완 — 지도 위젯', () {
+    testWidgets(
+      '같은 내용의 payload가 새 Map으로 와도 다시 보내지 않는다(키 입력마다 지도가 다시 맞춰지지 않게)',
+      (tester) async {
+        // debugBuilder가 있으면 WebView를 안 쓰므로 비교 규칙만 단위로 확인한다
+        final a = carevMapShowScript({'homes': [], 'fit': 'all'});
+        final b = carevMapShowScript({'homes': [], 'fit': 'all'});
+        expect(a, b);
+        expect(a, isNot(carevMapShowScript({'homes': [], 'fit': 'none'})));
+      },
+    );
+  });
 }

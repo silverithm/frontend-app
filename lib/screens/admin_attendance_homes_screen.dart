@@ -101,13 +101,16 @@ class _AdminAttendanceHomesScreenState
 
   /// 지도 점을 눌렀다 → 목록 줄 선택 + 그 줄로 스크롤 (지도는 그대로 둔다)
   void _selectFromMap(int id) {
+    if (!mounted) return;
     setState(() {
       _selectedId = id;
       _fit = 'none';
     });
     final i = _visible.indexWhere((h) => h.elderlyId == id);
     if (i >= 0 && _scroll.hasClients) {
-      final target = (i * _rowHeight).clamp(
+      // 줄 높이는 글자 크기를 따라가므로 글자 배율을 곱해 어림한다
+      final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+      final target = (i * _rowHeight * scale).clamp(
         0.0,
         _scroll.position.maxScrollExtent,
       );
@@ -207,17 +210,16 @@ class _AdminAttendanceHomesScreenState
                       )
                     : ListView.builder(
                         controller: _scroll,
-                        itemExtent: _rowHeight,
-                        itemCount: rows.length + 1,
-                        itemBuilder: (_, i) => i == rows.length
-                            ? _footnote()
-                            : _HomeRow(
-                                home: rows[i],
-                                selected: rows[i].elderlyId == _selectedId,
-                                onTap: () => _selectFromList(rows[i]),
-                              ),
+                        itemCount: rows.length,
+                        itemBuilder: (_, i) => _HomeRow(
+                          home: rows[i],
+                          selected: rows[i].elderlyId == _selectedId,
+                          onTap: () => _selectFromList(rows[i]),
+                        ),
                       ),
               ),
+              // 안내는 목록 밖에 따로 — 글자가 커져도 줄 높이를 건드리지 않는다
+              _footnote(),
             ],
           ),
         ),
@@ -276,9 +278,9 @@ class _AdminAttendanceHomesScreenState
   Widget _footnote() => Padding(
     padding: const EdgeInsets.fromLTRB(
       AppSpacing.space4,
-      AppSpacing.space3,
+      AppSpacing.space2,
       AppSpacing.space4,
-      AppSpacing.space3,
+      AppSpacing.space2,
     ),
     child: Text(
       '여기서는 보기만 할 수 있어요. 위치를 정하거나 바꾸는 일은 웹 관리자 화면에서 해 주세요.',
@@ -315,7 +317,11 @@ class _HomeRow extends StatelessWidget {
               : AppSemanticColors.surfaceCard,
           border: const Border(bottom: BorderSide(color: AppLines.rowColor)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.space4,
+          vertical: AppSpacing.space2,
+        ),
         child: Row(
           children: [
             Expanded(

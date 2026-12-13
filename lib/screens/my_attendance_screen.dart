@@ -29,14 +29,16 @@ class MyAttendanceScreen extends StatefulWidget {
 
 class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
   late DateTime _month;
-  late final String _todayKey = widget.today != null
-      ? dateKeyOf(widget.today!)
-      : seoulTodayKey();
+  // 자정을 넘겨도 굳지 않게 getter
+  String get _todayKey =>
+      widget.today != null ? dateKeyOf(widget.today!) : seoulTodayKey();
 
   @override
   void initState() {
     super.initState();
-    final now = widget.initialMonth ?? DateTime.now();
+    // 기기 시간대와 상관없이 서울 오늘이 기준
+    final now =
+        widget.initialMonth ?? parseDateKey(_todayKey) ?? DateTime.now();
     _month = DateTime(now.year, now.month);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
@@ -46,7 +48,9 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
     await context.read<AttendanceProvider>().loadMonth(_month);
   }
 
-  bool get _isCurrentMonth => monthKeyOf(_month) == _todayKey.substring(0, 7);
+  /// 서울 이번 달보다 앞일 때만 다음 달로 갈 수 있다
+  bool get _canGoNext =>
+      monthKeyOf(_month).compareTo(_todayKey.substring(0, 7)) < 0;
 
   void _shift(int delta) {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
@@ -74,7 +78,7 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
         children: [
           AttendanceMonthBar(
             month: _month,
-            canGoNext: !_isCurrentMonth,
+            canGoNext: _canGoNext,
             onPrev: () => _shift(-1),
             onNext: () => _shift(1),
           ),
@@ -192,7 +196,7 @@ class _RecordList extends StatelessWidget {
     return DayRecordTile(
       line: DayLine(
         date: r.date,
-        workedMinutes: r.workedMinutes,
+        workedMinutes: workedOr(r.workedMinutes, periods),
         manual: manual,
         place: placeSummary(
           inMethod: r.checkInMethod,

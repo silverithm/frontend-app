@@ -62,6 +62,28 @@ String formatWorked(int? minutes) {
   return m == 0 ? '$h시간' : '$h시간 $m분';
 }
 
+int? _clockMinutes(String? hhmm) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(hhmm ?? '');
+  if (m == null) return null;
+  return int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+}
+
+/// 구간들에서 일한 분 — 출근·퇴근이 다 있는 구간만 더한다. 그런 구간이 없으면 null.
+int? minutesOfPeriods(List<AttendancePeriod> periods) {
+  int? sum;
+  for (final p in periods) {
+    final a = _clockMinutes(p.inTime);
+    final b = _clockMinutes(p.outTime);
+    if (a == null || b == null || b < a) continue;
+    sum = (sum ?? 0) + (b - a);
+  }
+  return sum;
+}
+
+/// 서버가 준 근무 분(옛 응답엔 없다) → 없으면 구간에서 계산 → 그래도 없으면 null
+int? workedOr(int? worked, List<AttendancePeriod> periods) =>
+    worked ?? minutesOfPeriods(periods);
+
 /// 구간 한 줄 — "07:44–10:01", 근무 중이면 "15:20–"
 String periodText(AttendancePeriod p) => '${p.inTime ?? ''}–${p.outTime ?? ''}';
 
@@ -475,35 +497,54 @@ class EditCheck {
     required this.value,
     required this.reversed,
     required this.overlap,
+    required this.missingIn,
   });
 
   /// 빈 줄을 뺀 줄들
   final List<EditPeriod> value;
 
-  /// 퇴근이 출근보다 빠른 줄(value 기준 번호)
+  /// 퇴근이 출근보다 빠른 줄(처음 줄 번호 기준, 0부터)
   final List<int> reversed;
 
-  /// 앞 구간의 퇴근보다 출근이 이른 줄(value 기준 번호)
+  /// 앞 구간의 퇴근보다 출근이 이른 줄(처음 줄 번호 기준)
   final List<int> overlap;
+
+  /// 퇴근만 있고 출근이 빈 줄(처음 줄 번호 기준) — 저장할 수 없다
+  final List<int> missingIn;
 
   bool get hasWarning => reversed.isNotEmpty || overlap.isNotEmpty;
   bool get isEmpty => value.isEmpty;
+  bool get canSave => missingIn.isEmpty;
+}
+
+/// "HH:mm"이 시계에 넣을 수 있는 값인지(0:00~23:59)
+bool isValidClock(String s) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(s);
+  if (m == null) return false;
+  return int.parse(m.group(1)!) <= 23 && int.parse(m.group(2)!) <= 59;
 }
 
 /// 웹(checkPeriods)과 같다 — 빈 줄은 빼고, 퇴근이 빠르거나 구간이 겹치면 경고(저장은 된다).
+/// 줄 번호는 모두 시트에 보이던 번호(빈 줄을 세어서)로 알려 준다. 출근 없이 퇴근만 있는 줄은 저장을 막는다.
 EditCheck checkEditPeriods(List<EditPeriod> rows) {
-  final value = [
-    for (final r in rows)
-      if (!r.isBlank) r,
-  ];
+  final value = <EditPeriod>[];
+  final orig = <int>[];
+  for (var i = 0; i < rows.length; i++) {
+    if (!rows[i].isBlank) {
+      value.add(rows[i]);
+      orig.add(i);
+    }
+  }
   final reversed = <int>[];
   final overlap = <int>[];
+  final missingIn = <int>[];
   for (var i = 0; i < value.length; i++) {
     final r = value[i];
+    if (r.inTime.isEmpty) missingIn.add(orig[i]);
     if (r.inTime.isNotEmpty &&
         r.outTime.isNotEmpty &&
         r.outTime.compareTo(r.inTime) < 0) {
-      reversed.add(i);
+      reversed.add(orig[i]);
     }
     if (i > 0) {
       final p = value[i - 1];
@@ -512,18 +553,25 @@ EditCheck checkEditPeriods(List<EditPeriod> rows) {
       if (prevOut.isNotEmpty &&
           nextIn.isNotEmpty &&
           nextIn.compareTo(prevOut) < 0) {
-        overlap.add(i);
+        overlap.add(orig[i]);
       }
     }
   }
-  return EditCheck(value: value, reversed: reversed, overlap: overlap);
+  return EditCheck(
+    value: value,
+    reversed: reversed,
+    overlap: overlap,
+    missingIn: missingIn,
+  );
 }
 
 const String editReversedWarning = '퇴근이 출근보다 빨라요. 시간을 다시 확인해 주세요.';
 const String editOverlapWarning = '앞 근무 시간과 겹쳐요. 시간을 다시 확인해 주세요.';
+const String editMissingInMessage = '출근 시간을 넣어 주세요. 퇴근만 저장할 수는 없어요.';
 
 /// 시트의 경고 문구들(줄 번호 1부터)
 List<String> editWarnings(EditCheck c) => [
+  for (final i in c.missingIn) '${i + 1}번째 근무: $editMissingInMessage',
   for (final i in c.reversed) '${i + 1}번째 근무: $editReversedWarning',
   for (final i in c.overlap) '${i + 1}번째 근무: $editOverlapWarning',
 ];
@@ -592,7 +640,7 @@ MonthSummary summarizeMonth(
   for (final d in days) {
     if (!d.hasRecord) continue;
     worked++;
-    minutes += d.workedMinutes ?? 0;
+    minutes += workedOr(d.workedMinutes, d.effectivePeriods) ?? 0;
     if (isMissedCheckout(
       date: d.date,
       todayKey: todayKey,
@@ -615,7 +663,14 @@ MonthSummary summarizeMine(
   for (final d in days) {
     if (!d.hasCheckedIn) continue;
     worked++;
-    minutes += d.workedMinutes ?? 0;
+    minutes +=
+        workedOr(d.workedMinutes, [
+          if (d.periods.isNotEmpty)
+            ...d.periods
+          else
+            AttendancePeriod(inTime: d.checkInTime, outTime: d.checkOutTime),
+        ]) ??
+        0;
     if (isMissedCheckout(
       date: d.date,
       todayKey: todayKey,
@@ -658,4 +713,18 @@ List<String> missedDatesOfMine(
     return (title: '$label 퇴근이 안 찍혔어요', body: body);
   }
   return (title: '퇴근이 안 찍힌 날이 ${dates.length}일 있어요', body: body);
+}
+
+/// 그 달 응답에서 사람 찾기 — ID(personKey)로만 찾는다. 그 달에 없으면 null(빈 상태).
+/// 이름으로 맞추는 건 키 자체가 이름일 때(ID가 아예 없는 옛 응답)뿐이다 — 동명이인을 잘못 고치지 않게.
+MonthMember? findMonthMember(
+  AttendanceMonthly monthly,
+  String personKey,
+  String name,
+) {
+  if (personKey != name) return monthly.find(personKey);
+  final same = monthly.members
+      .where((m) => m.name == name && m.personKey == name)
+      .toList();
+  return same.length == 1 ? same.first : null;
 }

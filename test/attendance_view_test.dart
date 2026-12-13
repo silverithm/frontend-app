@@ -429,4 +429,95 @@ void main() {
       expect(m.find('99'), isNull);
     });
   });
+
+  group('Gemini 리뷰 보완', () {
+    test('동명이인 — ID로만 찾고, 그 달에 없으면 이름이 같아도 비워 둔다', () {
+      final monthly = AttendanceMonthly.fromJson({
+        'month': '2026-11',
+        'members': [
+          {'memberId': '5', 'name': '김민수'},
+        ],
+      });
+      // 12월에 보던 김민수(7번)는 11월엔 없고, 이름만 같은 5번이 있다
+      expect(findMonthMember(monthly, '7', '김민수'), isNull);
+      expect(findMonthMember(monthly, '5', '김민수')!.memberId, '5');
+    });
+
+    test('옛 응답(ID 없음)이면 이름으로 맞춘다 — 같은 이름이 둘이면 맞추지 않는다', () {
+      final one = AttendanceMonthly.fromJson({
+        'members': [
+          {'name': '김민수'},
+        ],
+      });
+      expect(findMonthMember(one, '김민수', '김민수'), isNotNull);
+      final two = AttendanceMonthly.fromJson({
+        'members': [
+          {'name': '김민수'},
+          {'name': '김민수'},
+        ],
+      });
+      expect(findMonthMember(two, '김민수', '김민수'), isNull);
+    });
+
+    test('근무 분 — 서버 값이 없으면 구간에서 계산, 열린 구간은 빼고, 없으면 null', () {
+      const ps = [
+        AttendancePeriod(inTime: '09:00', outTime: '12:30'),
+        AttendancePeriod(inTime: '13:30', outTime: '18:00'),
+        AttendancePeriod(inTime: '19:00'),
+      ];
+      expect(minutesOfPeriods(ps), 8 * 60);
+      expect(workedOr(null, ps), 480);
+      expect(workedOr(35, ps), 35);
+      expect(
+        minutesOfPeriods(const [AttendancePeriod(inTime: '09:00')]),
+        isNull,
+      );
+      expect(workedOr(null, const []), isNull);
+    });
+
+    test('formatWorked(null)은 빈 글자 — 호출하는 쪽이 대신 글자를 쓴다', () {
+      expect(formatWorked(null), '');
+      expect(formatWorked(0), '0분');
+    });
+
+    test('시계 값 범위 — 24:00·60분은 거른다', () {
+      expect(isValidClock('09:05'), isTrue);
+      expect(isValidClock('23:59'), isTrue);
+      expect(isValidClock('24:00'), isFalse);
+      expect(isValidClock('12:60'), isFalse);
+      expect(isValidClock(''), isFalse);
+    });
+
+    test('고치기 검증 — 경고 줄 번호는 빈 줄을 세어 처음 번호 그대로', () {
+      final c = checkEditPeriods(const [
+        EditPeriod(inTime: '09:00', outTime: '12:00'),
+        EditPeriod(), // 빈 줄
+        EditPeriod(inTime: '11:00', outTime: '13:00'), // 3번째, 앞 구간과 겹침
+      ]);
+      expect(c.overlap, [2]);
+      expect(editWarnings(c).single, startsWith('3번째 근무: '));
+    });
+
+    test('출근 없이 퇴근만 있으면 저장을 막고 안내한다', () {
+      final c = checkEditPeriods(const [EditPeriod(outTime: '18:00')]);
+      expect(c.canSave, isFalse);
+      expect(c.missingIn, [0]);
+      expect(editWarnings(c).single, contains('출근 시간을 넣어 주세요'));
+      expect(
+        checkEditPeriods(const [EditPeriod(inTime: '09:00')]).canSave,
+        isTrue,
+      );
+    });
+
+    test('월 요약 — 서버 분이 없는 옛 응답도 구간에서 센다', () {
+      final s = summarizeMonth([
+        MonthDay(
+          date: '2026-12-01',
+          inTime: '09:00',
+          outTime: '10:30',
+        ),
+      ], todayKey: '2026-12-13');
+      expect(s.minutes, 90);
+    });
+  });
 }

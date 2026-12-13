@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_app/providers/attendance_provider.dart';
+import 'package:frontend_app/widgets/attendance/month_widgets.dart';
 import 'package:frontend_app/screens/admin_attendance_today_screen.dart';
 import 'package:frontend_app/screens/attendance_scan_screen.dart';
 import 'package:frontend_app/screens/my_attendance_screen.dart';
@@ -311,6 +312,44 @@ void main() {
     expect(find.text('인정 안 된 시도 · 1명 1번'), findsOneWidget);
     expect(find.textContaining('센터 밖 230m'), findsOneWidget);
     expect(find.text('출퇴근 현황'), findsOneWidget);
+  });
+
+  group('DayRecordTile — 빈 구간·0분', () {
+    Widget host(
+      DayLine line,
+      List<({String? inTime, String? outTime})> spans,
+    ) => MaterialApp(
+      home: Scaffold(
+        body: DayRecordTile(line: line, spans: spans),
+      ),
+    );
+
+    testWidgets('퇴근 안 찍음인데 구간이 비어도 터지지 않는다', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const DayLine(date: '2026-12-10', isToday: false, missed: true),
+          const [],
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('퇴근 안 찍음'), findsWidgets);
+    });
+
+    testWidgets('퇴근 안 찍은 날은 0분이어도 0분 대신 –', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const DayLine(
+            date: '2026-12-10',
+            workedMinutes: 0,
+            isToday: false,
+            missed: true,
+          ),
+          const [(inTime: '09:00', outTime: null)],
+        ),
+      );
+      expect(find.text('0분'), findsNothing);
+      expect(find.text('–'), findsOneWidget);
+    });
   });
 }
 

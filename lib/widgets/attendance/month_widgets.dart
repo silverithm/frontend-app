@@ -226,10 +226,14 @@ class DayRecordTile extends StatelessWidget {
       mainText = spanText(spans.first.inTime, spans.first.outTime);
     }
     if (l.missed) {
-      mainText = multi
+      mainText = spans.isEmpty
+          ? '퇴근 안 찍음'
+          : multi
           ? '$mainText 퇴근 안 찍음'
           : '${spans.first.inTime ?? ''} – 퇴근 안 찍음';
     }
+    // 퇴근 안 찍은 날은 분을 안 보인다('0분' 대신 '–')
+    final workedText = l.missed ? '' : formatWorked(l.workedMinutes);
 
     final mainColor = l.missed
         ? AppSemanticColors.statusErrorText
@@ -248,18 +252,18 @@ class DayRecordTile extends StatelessWidget {
           fontWeight: FontWeight.w700,
         ),
       );
-    } else if (l.workedMinutes != null) {
-      right = Text(
-        formatWorked(l.workedMinutes),
-        style: AppTypography.bodyMedium.copyWith(
-          color: AppSemanticColors.textSecondary,
-        ),
-      );
     } else if (l.missed) {
       right = Text(
         '–',
         style: AppTypography.bodyMedium.copyWith(
           color: AppSemanticColors.textTertiary,
+        ),
+      );
+    } else if (workedText.isNotEmpty) {
+      right = Text(
+        workedText,
+        style: AppTypography.bodyMedium.copyWith(
+          color: AppSemanticColors.textSecondary,
         ),
       );
     } else {
@@ -270,7 +274,7 @@ class DayRecordTile extends StatelessWidget {
       dateLabelOf(l.date),
       if (l.isToday) '오늘',
       mainText,
-      if (l.workedMinutes != null) formatWorked(l.workedMinutes),
+      if (workedText.isNotEmpty) workedText,
     ].join(', ');
 
     final body = Container(

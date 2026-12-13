@@ -48,15 +48,18 @@ class AdminAttendancePersonScreen extends StatefulWidget {
 class _AdminAttendancePersonScreenState
     extends State<AdminAttendancePersonScreen> {
   late final ApiService _api = widget.apiService ?? ApiService();
-  late final String _todayKey = widget.today != null
-      ? dateKeyOf(widget.today!)
-      : seoulTodayKey();
+  // 자정을 넘겨도 굳지 않게 getter
+  String get _todayKey =>
+      widget.today != null ? dateKeyOf(widget.today!) : seoulTodayKey();
   late DateTime _month = DateTime(widget.month.year, widget.month.month);
   MonthMember? _member;
   bool _loading = true;
   bool _failed = false;
 
-  bool get _isCurrentMonth => monthKeyOf(_month) == _todayKey.substring(0, 7);
+  /// 서울 이번 달보다 앞일 때만 다음 달로 갈 수 있다
+  bool get _canGoNext =>
+      monthKeyOf(_month).compareTo(_todayKey.substring(0, 7)) < 0;
+  int _loadSeq = 0;
 
   @override
   void initState() {
@@ -66,6 +69,7 @@ class _AdminAttendancePersonScreenState
 
   Future<void> _load({bool keepData = false}) async {
     final asked = monthKeyOf(_month);
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _failed = false;
@@ -73,17 +77,15 @@ class _AdminAttendancePersonScreenState
     });
     try {
       final res = await _api.getAttendanceMonthly(asked);
-      if (!mounted || asked != monthKeyOf(_month)) return;
+      if (!mounted || seq != _loadSeq) return;
       final monthly = AttendanceMonthly.fromJson(res);
       setState(() {
-        _member =
-            monthly.find(widget.personKey) ??
-            monthly.members.where((m) => m.name == widget.name).firstOrNull;
+        _member = findMonthMember(monthly, widget.personKey, widget.name);
         _loading = false;
       });
     } catch (e) {
       debugPrint('[Attendance] 사람별 한 달 불러오기 실패: $e');
-      if (!mounted || asked != monthKeyOf(_month)) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _failed = true;
         _loading = false;
@@ -148,7 +150,7 @@ class _AdminAttendancePersonScreenState
             ),
           AttendanceMonthBar(
             month: _month,
-            canGoNext: !_isCurrentMonth,
+            canGoNext: _canGoNext,
             onPrev: () => _shift(-1),
             onNext: () => _shift(1),
           ),
@@ -253,7 +255,7 @@ class _AdminAttendancePersonScreenState
     return DayRecordTile(
       line: DayLine(
         date: d.date,
-        workedMinutes: d.workedMinutes,
+        workedMinutes: workedOr(d.workedMinutes, periods),
         vacation: d.hasRecord ? null : d.vacation,
         note: d.note,
         manual: d.isManual,

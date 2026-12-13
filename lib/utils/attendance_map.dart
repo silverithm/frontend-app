@@ -81,7 +81,10 @@ Map<String, dynamic>? homeCheckMapPayload({
 
 /// 앱 → 페이지로 보낼 스크립트. 페이지가 아직 준비 전이면 페이지가 읽어 가도록 줄(queue)에 쌓는다.
 String carevMapShowScript(Map<String, dynamic> payload) {
-  final json = jsonEncode(payload);
+  // U+2028/2029는 JSON에선 괜찮지만 옛 JS 엔진에선 줄 끝으로 읽혀 스크립트가 깨진다
+  final json = jsonEncode(
+    payload,
+  ).replaceAll('\u2028', r'\u2028').replaceAll('\u2029', r'\u2029');
   return '(function(p){'
       'if(window.carevMapShow){window.carevMapShow(p);}'
       'else{(window.__carevMapQueue=window.__carevMapQueue||[]).push(p);}'
@@ -148,4 +151,15 @@ List<HomeLocation> filterHomes(
   ];
   out.sort((a, b) => a.name.compareTo(b.name));
   return out;
+}
+
+/// WebView가 갈 수 있는 곳 — 메인 프레임은 지도 페이지(https://carev.kr/app-map…)뿐. 하위 프레임(지도 타일 등)은 허용.
+bool isAllowedMapNavigation(String url, {required bool isMainFrame}) {
+  if (!isMainFrame) return true;
+  final u = Uri.tryParse(url);
+  if (u == null) return false;
+  if (u.scheme == 'about') return url == 'about:blank';
+  return u.scheme == 'https' &&
+      u.host == 'carev.kr' &&
+      (u.path == '/app-map' || u.path.startsWith('/app-map/'));
 }
