@@ -54,9 +54,11 @@ class _ApprovalDelegationScreenState extends State<ApprovalDelegationScreen> {
                 ApprovalDelegation.fromJson(Map<String, dynamic>.from(e)),
             ]
           : <ApprovalDelegation>[];
+      // 서버가 양식 이름을 주지 않는다 — 위임전결이 있으면 양식 목록에서 이름을 찾아 붙인다(실패해도 이름만 빠진다)
+      final named = await _withTemplateNames(list);
       if (!mounted) return;
       setState(() {
-        _items = list;
+        _items = named;
         _loading = false;
       });
     } catch (e) {
@@ -66,6 +68,37 @@ class _ApprovalDelegationScreenState extends State<ApprovalDelegationScreen> {
         _error = '대결 목록을 불러오지 못했어요';
         _loading = false;
       });
+    }
+  }
+
+  Future<List<ApprovalDelegation>> _withTemplateNames(
+    List<ApprovalDelegation> list,
+  ) async {
+    if (!list.any((d) => d.isTemplateScope && d.templateName == null)) {
+      return list;
+    }
+    try {
+      final companyId =
+          context.read<AuthProvider>().currentUser?.company?.id.toString() ??
+          '';
+      final res = await _api.getActiveApprovalTemplates(companyId: companyId);
+      final names = <int, String>{};
+      final raw = res['content'];
+      for (final e in raw is List ? raw : const []) {
+        if (e is! Map) continue;
+        final id = flowInt(e['id']);
+        final name = e['name']?.toString();
+        if (id != null && name != null) names[id] = name;
+      }
+      return [
+        for (final d in list)
+          d.isTemplateScope && names[d.templateId] != null
+              ? d.withTemplateName(names[d.templateId]!)
+              : d,
+      ];
+    } catch (e) {
+      debugPrint('[Delegation] 양식 이름 찾기 실패: $e');
+      return list;
     }
   }
 

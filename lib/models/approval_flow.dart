@@ -116,6 +116,24 @@ class ApprovalDelegation {
   final String? toType;
   final int? toRefId;
 
+  /// 서버는 양식 이름을 주지 않아 번호로 찾은 이름을 끼워 넣는다
+  ApprovalDelegation withTemplateName(String name) => ApprovalDelegation(
+    id: id,
+    fromName: fromName,
+    toName: toName,
+    startAt: startAt,
+    endAt: endAt,
+    scope: scope,
+    templateId: templateId,
+    templateName: name,
+    reason: reason,
+    status: status,
+    fromType: fromType,
+    fromRefId: fromRefId,
+    toType: toType,
+    toRefId: toRefId,
+  );
+
   bool get isTemplateScope => scope == 'TEMPLATE';
   bool get isRevoked => status == '철회';
   bool get isActive => status == '진행 중';
@@ -134,7 +152,9 @@ class ApprovalDelegation {
         fromName: json['fromName']?.toString() ?? '',
         toName: json['toName']?.toString() ?? '',
         // 서버가 시간대(Z·+09:00)를 붙여 주면 폰의 시간으로 바꿔야 날짜가 하루 어긋나지 않는다
-        startAt: DateTime.tryParse(json['startAt']?.toString() ?? '')?.toLocal(),
+        startAt: DateTime.tryParse(
+          json['startAt']?.toString() ?? '',
+        )?.toLocal(),
         endAt: DateTime.tryParse(json['endAt']?.toString() ?? '')?.toLocal(),
         scope: json['scope']?.toString() == 'TEMPLATE' ? 'TEMPLATE' : 'ALL',
         templateId: flowInt(json['templateId']),
@@ -142,8 +162,9 @@ class ApprovalDelegation {
         reason: json['reason']?.toString(),
         status: json['status']?.toString() ?? '',
         fromType: json['fromType']?.toString(),
-        fromRefId: flowInt(json['fromRefId']),
+        // 서버 키는 fromId·toId (옛 이름 fromRefId도 받는다)
+        fromRefId: flowInt(json['fromId'] ?? json['fromRefId']),
         toType: json['toType']?.toString(),
-        toRefId: flowInt(json['toRefId']),
+        toRefId: flowInt(json['toId'] ?? json['toRefId']),
       );
 }

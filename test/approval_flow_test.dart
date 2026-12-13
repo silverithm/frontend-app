@@ -307,12 +307,31 @@ void main() {
       expect(d.startAt!.isUtc, isFalse);
     });
 
+    test('서버 키 fromId·toId를 읽는다', () {
+      final d = ApprovalDelegation.fromJson({
+        'id': 1,
+        'fromType': 'ADMIN',
+        'fromId': 3,
+        'fromName': 'a',
+        'toType': 'MEMBER',
+        'toId': 9,
+        'toName': 'b',
+        'scope': 'TEMPLATE',
+        'templateId': 5,
+        'status': '진행 중',
+      });
+      expect(d.fromRefId, 3);
+      expect(d.toRefId, 9);
+      expect(d.scopeText, '양식 위임전결');
+      expect(d.withTemplateName('휴가').scopeText, '휴가 위임전결');
+    });
+
     test('내가 맡긴 것인지 — 관리자는 admin_번호로 가린다', () {
       final d = ApprovalDelegation.fromJson({
         'id': 1,
         'fromName': '박원장',
         'fromType': 'ADMIN',
-        'fromRefId': 3,
+        'fromId': 3,
         'toName': '이과장',
         'scope': 'ALL',
         'status': '진행 중',
@@ -454,7 +473,7 @@ void main() {
             'id': 1,
             'fromName': '나',
             'fromType': 'MEMBER',
-            'fromRefId': 12,
+            'fromId': 12,
             'toName': '이과장',
             'scope': 'ALL',
             'status': '진행 중',
@@ -465,7 +484,7 @@ void main() {
             'id': 2,
             'fromName': '박원장',
             'fromType': 'ADMIN',
-            'fromRefId': 3,
+            'fromId': 3,
             'toName': '나',
             'scope': 'TEMPLATE',
             'templateName': '휴가 신청서',
