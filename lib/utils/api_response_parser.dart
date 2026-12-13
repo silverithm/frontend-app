@@ -10,7 +10,13 @@ class ApiParseException implements Exception {
   final String message;
   final int statusCode;
 
-  ApiParseException(this.message, this.statusCode);
+  /// 서버가 준 오류 코드(예: DOC_CONFLICT) — 없으면 null
+  final String? code;
+
+  /// 오류 본문 전체(serverRev 같은 덧붙은 값을 읽을 때)
+  final Map<String, dynamic>? extra;
+
+  ApiParseException(this.message, this.statusCode, {this.code, this.extra});
 
   @override
   String toString() => 'ApiParseException: $message (Status: $statusCode)';
@@ -84,5 +90,20 @@ Map<String, dynamic> parseApiResponseBody({
 
   final errorMessage =
       map['error'] ?? map['message'] ?? defaultApiErrorMessage(statusCode);
-  throw ApiParseException(errorMessage.toString(), statusCode);
+  final rawCode = map['code'];
+  throw ApiParseException(
+    errorMessage.toString(),
+    statusCode,
+    code: rawCode is String && rawCode.isNotEmpty ? rawCode : null,
+    extra: map,
+  );
+}
+
+/// 에러 응답 본문에서 서버 오류 코드만 꺼낸다(JSON이 아니면 null).
+String? apiErrorCodeOf(String body) {
+  try {
+    final d = json.decode(body);
+    if (d is Map && d['code'] is String) return d['code'] as String;
+  } catch (_) {}
+  return null;
 }

@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../utils/constants.dart';
+import '../utils/doc_draft_backup.dart';
 
 class StorageService {
   static final StorageService _instance = StorageService._internal();
@@ -192,6 +193,12 @@ class StorageService {
   }
 
   // 이메일 기억하기 관련 메서드 (로그아웃 시에도 보존)
+  /// 문서형 결재 임시 백업 저장소 — 로그아웃 때 `clear()`가 함께 지운다
+  late final DocBackupStore docBackups = DocBackupStore(_PrefsDocBackupStorage(this));
+
+  /// 저장된 모든 키(백업 정리용)
+  Set<String> allKeys() => _prefs?.getKeys() ?? <String>{};
+
   Future<void> saveRememberedEmail(String email) async {
     await saveString('remembered_email', email);
   }
@@ -212,4 +219,21 @@ class StorageService {
     await remove('remembered_email');
     await remove('remember_email_enabled');
   }
+}
+
+class _PrefsDocBackupStorage implements DocBackupStorage {
+  _PrefsDocBackupStorage(this._s);
+  final StorageService _s;
+
+  @override
+  String? read(String key) => _s.getString(key);
+
+  @override
+  Future<void> write(String key, String value) => _s.saveString(key, value);
+
+  @override
+  Future<void> delete(String key) => _s.remove(key);
+
+  @override
+  Iterable<String> keys() => _s.allKeys();
 }

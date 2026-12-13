@@ -123,6 +123,25 @@ class ApproverCandidate {
   }
 
   String get key => '$approverType:$approverId';
+
+  /// 저장된 결재선(단계)을 다시 후보 모양으로 — approverId는 legacy 문자열('admin_3' 또는 '12')이라 숫자만 떼어낸다
+  static List<ApproverCandidate> fromSteps(List<ApprovalStepModel> steps) {
+    final sorted = steps.toList()
+      ..sort((a, b) => a.stepOrder.compareTo(b.stepOrder));
+    final out = <ApproverCandidate>[];
+    for (final step in sorted) {
+      final id = int.tryParse(step.approverId.replaceFirst(RegExp(r'^admin_'), ''));
+      if (id == null) continue;
+      out.add(
+        ApproverCandidate(
+          approverType: step.approverType,
+          approverId: id,
+          name: step.approverName,
+        ),
+      );
+    }
+    return out;
+  }
 }
 
 /// 문서 열람 대상 (직책 또는 개인). 이름은 지정 시점 스냅샷이다.
@@ -177,6 +196,12 @@ class ApprovalRequest {
   final ApprovalDocumentFooter? documentFooter; // 공문 하단 발신부
   final List<ApprovalViewer> viewers; // 열람 대상 (직책/개인)
 
+  /// 문서형 임시저장 충돌 감지 번호 — 옛 서버·칸 조립식은 null
+  final int? docRev;
+
+  /// 구버전 앱이 문서형 문서를 못 열 때 서버가 주는 안내 문구(있으면 본문·승인을 막는다)
+  final String? docBlockedMessage;
+
   ApprovalRequest({
     required this.id,
     required this.companyId,
@@ -203,6 +228,8 @@ class ApprovalRequest {
     this.formData,
     this.documentFooter,
     this.viewers = const [],
+    this.docRev,
+    this.docBlockedMessage,
   });
 
   factory ApprovalRequest.fromJson(Map<String, dynamic> json) {
@@ -275,8 +302,25 @@ class ApprovalRequest {
               .map((v) => ApprovalViewer.fromJson(Map<String, dynamic>.from(v)))
               .toList()
           : const [],
+      docRev: parseNullableIntField(json['docRev']),
+      docBlockedMessage: () {
+        final raw = json['docBlockedMessage']?.toString().trim() ?? '';
+        return raw.isEmpty ? null : raw;
+      }(),
     );
   }
+
+  /// 문서형 본문(HTML) — formData의 __doc. 칸 조립식이면 null
+  String? get docHtml {
+    final v = formData?['__doc'];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+
+  /// 문서형 문서인지 — 본문이 있거나, 서버가 구버전 앱이라 막았을 때
+  bool get isDoc => docHtml != null || docBlockedMessage != null;
+
+  /// 서버가 구버전 앱이라 본문을 가렸는가 — 이때는 승인·반려 단추를 숨긴다
+  bool get isDocBlocked => docBlockedMessage != null;
 
   /// 서버는 formData를 JSON 문자열 또는 객체로 내려줄 수 있다
   static Map<String, dynamic>? _parseFormData(dynamic raw) {
@@ -398,6 +442,8 @@ class ApprovalRequest {
       formData: formData,
       documentFooter: documentFooter,
       viewers: viewers,
+      docRev: docRev,
+      docBlockedMessage: docBlockedMessage,
     );
   }
 }
@@ -451,6 +497,22 @@ class ApprovalTemplate {
       return [];
     }
   }
+
+  /// 문서형(A4 문서) 양식인가 — templateType == 'doc'
+  bool get isDoc => templateType == 'doc';
+
+  /// 문서형 양식의 본문 HTML (formSchema.docHtml). 없으면 null
+  String? get docHtml {
+    final v = formSchema?['docHtml'];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+
+  /// 'portrait' | 'landscape'
+  String get docOrientation =>
+      formSchema?['orientation'] == 'landscape' ? 'landscape' : 'portrait';
+
+  /// 머리칸·표 구조 보호 (기본 켬)
+  bool get docProtectHeaders => formSchema?['protectHeaders'] != false;
 
   /// 온라인 폼 필드 목록 (없으면 빈 리스트)
   List<Map<String, dynamic>> get formFields {

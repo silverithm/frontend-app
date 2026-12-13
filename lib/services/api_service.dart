@@ -6,6 +6,7 @@ import 'chat_upload_stall.dart';
 import 'package:flutter/material.dart';
 import '../models/elder_care_profile.dart';
 import '../utils/api_response_parser.dart';
+import '../utils/doc_editor.dart';
 import '../utils/constants.dart';
 import '../services/storage_service.dart';
 import 'auth_restore.dart';
@@ -43,6 +44,8 @@ class ApiService {
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      // 문서형 전자결재를 이해하는 앱 — 서버가 문서형 양식·본문을 이 앱에는 보여 준다
+      docClientHeaderName: docClientHeaderValue,
     };
 
     if (includeAuth) {
@@ -184,7 +187,12 @@ class ApiService {
       final response = await requestFunction();
 
       // 401 Unauthorized 확인
-      if (response.statusCode == 401 || response.statusCode == 403) {
+      // 문서형 안내(DOC_*)로 온 403은 권한 문제가 아니라 토큰 갱신이 필요 없다
+      final isDocError =
+          response.statusCode == 403 &&
+          (apiErrorCodeOf(response.body)?.startsWith('DOC_') ?? false);
+      if ((response.statusCode == 401 || response.statusCode == 403) &&
+          !isDocError) {
         // 동시에 나간 다른 요청이 먼저 갱신을 끝냈으면 새 토큰으로 바로 다시 보낸다
         // (갱신을 또 부르지 않는다).
         final currentToken = StorageService().getToken();
@@ -1910,7 +1918,12 @@ class ApiService {
       );
     } on ApiParseException catch (e) {
       print('API 요청 실패 - 에러 처리: ${e.message}');
-      throw ApiException(e.message, e.statusCode);
+      throw ApiException(
+        e.message,
+        e.statusCode,
+        code: e.code,
+        extra: e.extra,
+      );
     }
   }
 
@@ -2495,12 +2508,15 @@ class ApiService {
     Map<String, dynamic>? formData,
     List<Map<String, dynamic>>? approvalLine,
     required bool draft,
+    int? expectedDocRev,
   }) {
     final body = <String, dynamic>{
       'templateId': templateId,
       'title': title,
       'draft': draft,
     };
+    // 문서형 임시저장 충돌 감지 — 없으면 서버가 검사하지 않는다
+    if (expectedDocRev != null) body['expectedDocRev'] = expectedDocRev;
     if (attachmentUrl != null) body['attachmentUrl'] = attachmentUrl;
     if (attachmentFileName != null) {
       body['attachmentFileName'] = attachmentFileName;
@@ -2528,6 +2544,7 @@ class ApiService {
     int? attachmentFileSize,
     Map<String, dynamic>? formData,
     List<Map<String, dynamic>>? approvalLine,
+    int? expectedDocRev,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/approvals/$approvalId/draft');
@@ -2539,6 +2556,7 @@ class ApiService {
         attachmentFileSize: attachmentFileSize,
         formData: formData,
         approvalLine: approvalLine,
+        expectedDocRev: expectedDocRev,
         draft: true,
       );
 
@@ -2562,6 +2580,7 @@ class ApiService {
     int? attachmentFileSize,
     Map<String, dynamic>? formData,
     List<Map<String, dynamic>>? approvalLine,
+    int? expectedDocRev,
   }) async {
     return await _makeAuthenticatedRequest(() async {
       final uri = Uri.parse('$_baseUrl/v1/approvals/$approvalId/submit');
@@ -2573,6 +2592,7 @@ class ApiService {
         attachmentFileSize: attachmentFileSize,
         formData: formData,
         approvalLine: approvalLine,
+        expectedDocRev: expectedDocRev,
         draft: false,
       );
 
@@ -4966,7 +4986,13 @@ class ApiException implements Exception {
   final String message;
   final int statusCode;
 
-  ApiException(this.message, this.statusCode);
+  /// 서버 오류 코드(DOC_CONFLICT·DOC_CLIENT_TOO_OLD·DOC_REQUIRED…) — 없으면 null
+  final String? code;
+
+  /// 오류 본문 전체 — 충돌 때 serverRev·updatedAt
+  final Map<String, dynamic>? extra;
+
+  ApiException(this.message, this.statusCode, {this.code, this.extra});
 
   @override
   String toString() => 'ApiException: $message (Status: $statusCode)';

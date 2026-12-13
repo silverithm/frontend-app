@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/blank_form.dart';
+import '../widgets/approval/doc_body_view.dart';
 import '../widgets/approval/document_form_fields.dart';
 import '../widgets/common/app_card.dart';
 import '../widgets/common/app_snackbar.dart';
@@ -237,6 +238,33 @@ class _ApprovalTemplatePreviewScreenState
                                   '${e.key + 1}. ${e.value.name}${e.value.position != null ? ' (${e.value.position})' : ''}',
                             )
                             .join(' → '),
+                      ),
+                      const SizedBox(height: AppSpacing.space4),
+                    ],
+
+                    // 문서형 — 웹뷰 보기 모드로 양식 모양 그대로
+                    if (t.isDoc && t.docHtml != null) ...[
+                      Text(
+                        '양식 미리보기',
+                        style: AppTypography.heading6.copyWith(
+                          color: AppSemanticColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space1),
+                      Text(
+                        '문서형 양식(시험용)이에요. 칸은 다음 화면에서 채워요.',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppSemanticColors.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.space3),
+                      AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.space2),
+                        child: DocBodyView(
+                          html: t.docHtml!,
+                          orientation: t.docOrientation,
+                          semanticLabel: '양식 미리보기',
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.space4),
                     ],

@@ -14,6 +14,7 @@ import '../theme/app_typography.dart';
 import '../services/api_service.dart';
 import '../theme/app_lines.dart';
 import '../widgets/approval/approval_line_stepper.dart';
+import '../widgets/approval/doc_body_view.dart';
 import '../widgets/approval/approval_skeletons.dart';
 import '../widgets/approval/approval_status_badge.dart';
 import '../widgets/approval/official_document_view.dart';
@@ -458,27 +459,50 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
               const SizedBox(height: AppSpacing.cardGap),
             ],
 
+            // 문서형 — 구버전 앱이면 서버가 본문을 가렸다: 안내 카드만(승인·반려 단추도 없다)
+            if (_approval.isDocBlocked) ...[
+              DocBlockedCard(message: _approval.docBlockedMessage!),
+              const SizedBox(height: AppSpacing.cardGap),
+            ]
+            // 문서형 — 읽기 전용 웹뷰(웹과 같은 엔진이라 표·칸·사진이 같은 모양)
+            else if (_approval.docHtml != null) ...[
+              AppCard(
+                padding: const EdgeInsets.all(AppSpacing.space2),
+                child: DocBodyView(
+                  html: _approval.docHtml!,
+                  orientation: _template?.docOrientation ?? 'portrait',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.cardGap),
+            ]
+            // 문서형 양식인데 본문을 아직 못 받았다 — 빈 공문 대신 뼈대
+            else if (_template?.isDoc == true) ...[
+              const AppCard(child: ApprovalDocumentSkeleton()),
+              const SizedBox(height: AppSpacing.cardGap),
+            ]
             // 공문(표준 기안문) 뷰 — 흰 카드 위에 종이 한 장(종이 테두리·표 선은 문서의 일부라 그대로).
             // 양식을 받기 전에는 자리만 잡아 둔다
-            AppCard(
-              padding: const EdgeInsets.all(AppSpacing.space3),
-              child: _templateSettled
-                  ? OfficialDocumentView(
-                      approval: _approval,
-                      template: _template,
-                      companyName:
-                          context
-                              .read<AuthProvider>()
-                              .currentUser
-                              ?.company
-                              ?.name ??
-                          '',
-                    )
-                  // 양식을 받는 동안 — 공문 한 장 모양 뼈대(제목·기안 정보 표·본문 줄)
-                  : const ApprovalDocumentSkeleton(),
-            ),
+            else ...[
+              AppCard(
+                padding: const EdgeInsets.all(AppSpacing.space3),
+                child: _templateSettled
+                    ? OfficialDocumentView(
+                        approval: _approval,
+                        template: _template,
+                        companyName:
+                            context
+                                .read<AuthProvider>()
+                                .currentUser
+                                ?.company
+                                ?.name ??
+                            '',
+                      )
+                    // 양식을 받는 동안 — 공문 한 장 모양 뼈대(제목·기안 정보 표·본문 줄)
+                    : const ApprovalDocumentSkeleton(),
+              ),
 
-            const SizedBox(height: AppSpacing.cardGap),
+              const SizedBox(height: AppSpacing.cardGap),
+            ],
 
             // 첨부파일 카드
             if (_approval.attachmentFileName != null) ...[

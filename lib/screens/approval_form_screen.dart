@@ -19,6 +19,7 @@ import '../widgets/common/app_snackbar.dart';
 import '../widgets/seed/seed_button.dart';
 import '../widgets/seed/seed_list_cell.dart';
 import '../widgets/seed/seed_text_field.dart';
+import 'approval_doc_compose_screen.dart';
 import 'approval_template_list_screen.dart';
 import 'hwp_editor_screen.dart';
 
@@ -135,14 +136,29 @@ class _ApprovalFormScreenState extends State<ApprovalFormScreen> {
       draftTemplate ??= await _fetchTemplateDetail(draft.templateId);
     }
 
-    if (mounted) {
-      setState(() {
-        if (draftTemplate != null) {
-          _selectedTemplate = draftTemplate;
-        }
-        _isLoadingTemplates = false;
-      });
+    if (!mounted) return;
+    // 문서형 임시저장은 웹뷰 편집기 화면에서 이어 쓴다
+    if (draft != null && draftTemplate != null && draftTemplate.isDoc) {
+      _openDocCompose(draftTemplate, draft: draft);
+      return;
     }
+    setState(() {
+      if (draftTemplate != null) {
+        _selectedTemplate = draftTemplate;
+      }
+      _isLoadingTemplates = false;
+    });
+  }
+
+  /// 문서형(A4 문서) 양식은 이 화면 대신 웹뷰 편집기 화면으로 간다.
+  /// 이 화면을 갈아끼우므로 그 화면이 pop(true)하면 이 화면을 연 쪽이 그 결과를 받는다.
+  void _openDocCompose(ApprovalTemplate template, {ApprovalRequest? draft}) {
+    Navigator.of(context).pushReplacement<bool, bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            ApprovalDocComposeScreen(template: template, draft: draft),
+      ),
+    );
   }
 
   Future<ApprovalTemplate?> _fetchTemplateDetail(int templateId) async {
@@ -304,9 +320,11 @@ class _ApprovalFormScreenState extends State<ApprovalFormScreen> {
 
   /// 이전에 올린 기안 가운데 지금도 쓸 수 있는 양식의 것(임시저장 제외, 최근 30건).
   List<ApprovalRequest> _reusableApprovals() {
+    // 문서형 양식의 기안은 목록 응답에 본문이 없어 복사할 수 없다 — 제외
     final live = context
         .read<ApprovalProvider>()
         .activeTemplates
+        .where((t) => !t.isDoc)
         .map((t) => t.id)
         .toSet();
     final list =
@@ -342,7 +360,9 @@ class _ApprovalFormScreenState extends State<ApprovalFormScreen> {
       _formValues
         ..clear()
         // 그 뒤에 양식에서 지운 항목의 값은 가져오지 않는다(웹 이전 기안 불러오기와 같다)
-        ..addAll(pickLiveFormData(template.formFields, source.formData ?? const {}));
+        ..addAll(
+          pickLiveFormData(template.formFields, source.formData ?? const {}),
+        );
       _approvalLine
         ..clear()
         ..addAll(template.defaultApprovalLineCandidates);
@@ -389,6 +409,10 @@ class _ApprovalFormScreenState extends State<ApprovalFormScreen> {
         ),
       ),
     );
+    if (picked != null && mounted && picked.isDoc) {
+      _openDocCompose(picked);
+      return;
+    }
     if (picked != null && mounted) {
       setState(() {
         _selectedTemplate = picked;
