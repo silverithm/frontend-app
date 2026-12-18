@@ -24,6 +24,7 @@ import '../widgets/seed/seed_button.dart';
 import '../widgets/seed/seed_list_cell.dart';
 import '../widgets/seed/seed_text_field.dart';
 import '../widgets/common/member_avatar.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 class NoticeDetailScreen extends StatefulWidget {
   final int noticeId;
@@ -271,15 +272,7 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
         AppSpacing.space3,
         AppSpacing.space2,
       ),
-      child: Semantics(
-        header: true,
-        child: Text(
-          text,
-          style: AppTypography.heading6.copyWith(
-            color: AppSemanticColors.textPrimary,
-          ),
-        ),
-      ),
+      child: SeedSectionHeader(title: text),
     );
   }
 

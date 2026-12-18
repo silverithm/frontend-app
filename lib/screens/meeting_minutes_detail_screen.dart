@@ -17,6 +17,7 @@ import '../widgets/common/app_snackbar.dart';
 import '../widgets/seed/seed_button.dart';
 import '../widgets/common/app_notice_toasts.dart';
 import '../widgets/common/member_avatar.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 /// 회의록 상세 — 내용을 읽고, 내가 참석자면 서명한다.
 /// 서명은 결재 승인과 같은 방식: 등록 서명 자동 날인 또는 즉석 그리기.
@@ -225,15 +226,7 @@ class _MeetingMinutesDetailScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // 카드·구역 제목(B안 16/w700)
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                '${section['label'] ?? ''}',
-                                style: AppTypography.heading6.copyWith(
-                                  color: AppSemanticColors.textPrimary,
-                                ),
-                              ),
-                            ),
+                            SeedSectionHeader(title: '${section['label'] ?? ''}'),
                             const SizedBox(height: AppSpacing.space2),
                             Text(
                               section['content'].toString(),
@@ -253,15 +246,7 @@ class _MeetingMinutesDetailScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            '참석자 서명',
-                            style: AppTypography.heading6.copyWith(
-                              color: AppSemanticColors.textPrimary,
-                            ),
-                          ),
-                        ),
+                        SeedSectionHeader(title: '참석자 서명'),
                         const SizedBox(height: AppSpacing.space2),
                         ..._attendees.map((raw) {
                           final attendee = raw as Map<String, dynamic>;

@@ -179,7 +179,8 @@ class SeedListSection extends StatelessWidget {
               child: Text(
                 title!,
                 style: AppTypography.titleSmall.copyWith(
-                  color: AppSemanticColors.textSecondary,
+                  color: AppSemanticColors.sectionTitle,
+                  fontWeight: AppTypography.fontWeightBold,
                 ),
               ),
             ),

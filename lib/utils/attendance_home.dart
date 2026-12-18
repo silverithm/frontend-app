@@ -39,17 +39,8 @@ AttendanceResultView homeCheckResultView(
         tone: AttendanceTone.success,
       );
     case HomeCheckCode.needConfirmCheckOut:
-      final inAt = r.checkInTime;
-      return AttendanceResultView(
-        title: '지금 퇴근으로 찍을까요?',
-        message: inAt == null
-            ? '오늘 이미 출근을 찍었어요.'
-            : '오늘 ${clockLabel(inAt)}에 출근을 찍었어요.',
-        tone: AttendanceTone.neutral,
-        primaryLabel: '퇴근하기',
-        cancelLabel: '취소',
-        askCheckOut: true,
-      );
+      if (r.checkOutTime != null) return alreadyOutView(r.checkOutTime!);
+      return confirmCheckOutView(r.checkInTime);
     case HomeCheckCode.outOfRange:
       final d = r.distanceM;
       final radius = r.radiusM;
@@ -60,13 +51,13 @@ AttendanceResultView homeCheckResultView(
           ? '$near까지 멀어요.'
           : '$near까지 ${distanceLabel(d)}예요.';
       final tail = radius == null
-          ? '댁 가까이에서 다시 눌러 주세요.'
-          : '댁 ${distanceLabel(radius)} 안에서 다시 눌러 주세요.';
+          ? '댁 가까이에서 다시 해 주세요.'
+          : '댁 ${distanceLabel(radius)} 안에서 다시 해 주세요.';
       return AttendanceResultView(
         title: '어르신 댁에서 멀어요',
         message: '$head $tail',
         tone: AttendanceTone.error,
-        primaryLabel: '다시 누르기',
+        primaryLabel: '다시 시도',
         canRetry: true,
         extraLabel: r.canRegister ? _registerLabel : null,
         mapLabel: hasMyPoint && r.hasElderPoint ? '지도에서 보기' : null,
@@ -74,9 +65,9 @@ AttendanceResultView homeCheckResultView(
     case HomeCheckCode.lowAccuracy:
       return const AttendanceResultView(
         title: '위치가 정확하지 않아요',
-        message: '건물 밖에서 잠시 기다렸다가 다시 눌러 주세요.',
+        message: '건물 밖이나 창가에서 잠시 뒤 다시 해 주세요.',
         tone: AttendanceTone.warning,
-        primaryLabel: '다시 누르기',
+        primaryLabel: '다시 시도',
         canRetry: true,
       );
     case HomeCheckCode.noHomes:
@@ -91,7 +82,7 @@ AttendanceResultView homeCheckResultView(
     case HomeCheckCode.atCenter:
       return const AttendanceResultView(
         title: '센터 안이에요',
-        message: '센터에서는 QR로 찍어 주세요.',
+        message: '센터에서는 QR로 출퇴근해 주세요.',
         tone: AttendanceTone.neutral,
         primaryLabel: 'QR 찍기',
         cancelLabel: '닫기',
@@ -119,6 +110,18 @@ String homeActionLabel(AttendanceDay? today) {
     case TodayAttendanceState.working:
       return '어르신 댁에서 퇴근하기';
     case TodayAttendanceState.done:
-      return '퇴근 다시 찍기';
+      return '다시 출근하기';
+  }
+}
+
+/// 어르신 댁 출퇴근이 켜진 곳의 작은 QR 단추 글자 — 센터에서
+String centerQrActionLabel(AttendanceDay? today) {
+  switch (todayStateOf(today)) {
+    case TodayAttendanceState.before:
+      return '센터에서 QR로 출근하기';
+    case TodayAttendanceState.working:
+      return '센터에서 QR로 퇴근하기';
+    case TodayAttendanceState.done:
+      return '센터에서 QR로 다시 출근하기';
   }
 }

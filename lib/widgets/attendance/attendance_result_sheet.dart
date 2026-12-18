@@ -8,8 +8,8 @@ import '../../utils/attendance_qr.dart';
 import '../common/app_sheet_frame.dart';
 import '../seed/seed_button.dart';
 
-/// 결과 시트를 닫은 단추 — 주 단추 · 보조(어르신 댁 등록) · 닫기·취소
-enum AttendanceSheetChoice { primary, extra, map, dismiss }
+/// 결과 시트를 닫은 단추 — 주 단추 · 보조(어르신 댁 등록) · 지도 · 다시 출근하기 · 닫기
+enum AttendanceSheetChoice { primary, extra, map, again, dismiss }
 
 /// 결과 시트 — [AttendanceResultView] 하나를 그대로 그린다.
 /// 돌려주는 값: true = 주 단추(확인·퇴근으로 기록·다시 찍기), false/null = 닫기.
@@ -139,6 +139,18 @@ class AttendanceResultSheet extends StatelessWidget {
                 Navigator.of(context).pop(AttendanceSheetChoice.primary),
           ),
         ),
+        if (view.againLabel != null) ...[
+          const SizedBox(height: AppSpacing.space2),
+          SeedButton(
+            key: const ValueKey('attendance-sheet-again'),
+            label: view.againLabel!,
+            variant: SeedButtonVariant.brandGhost,
+            size: SeedButtonSize.large,
+            prefixIcon: Icons.login_rounded,
+            onPressed: () =>
+                Navigator.of(context).pop(AttendanceSheetChoice.again),
+          ),
+        ],
         if (view.extraLabel != null) ...[
           const SizedBox(height: AppSpacing.space2),
           SeedButton(
@@ -196,7 +208,7 @@ class AttendancePermissionCopy {
       case LocationFailure.denied:
         return const AttendancePermissionCopy(
           title: '위치 권한이 필요해요',
-          message: '센터 안에서 찍었는지 확인하려고 현재 위치를 써요. 출퇴근을 찍는 순간에만 확인해요.',
+          message: '어디서 출퇴근했는지 확인하려고 현재 위치를 써요. 출퇴근하는 순간에만 확인해요.',
           icon: Icons.location_disabled_rounded,
           showSettings: false,
         );
@@ -204,21 +216,21 @@ class AttendancePermissionCopy {
         return const AttendancePermissionCopy(
           title: '위치 권한이 꺼져 있어요',
           message:
-              '출퇴근을 찍으려면 위치 권한이 필요해요. 설정에서 케어브이의 위치를 "앱 사용 중 허용"으로 바꿔 주세요.',
+              '출퇴근하려면 위치 권한이 필요해요. 설정에서 케어브이의 위치를 "앱 사용 중 허용"으로 바꿔 주세요.',
           icon: Icons.location_disabled_rounded,
           showSettings: true,
         );
       case LocationFailure.serviceOff:
         return const AttendancePermissionCopy(
           title: '기기 위치가 꺼져 있어요',
-          message: '휴대폰의 위치(GPS)를 켠 뒤 다시 찍어 주세요.',
+          message: '휴대폰의 위치(GPS)를 켠 뒤 다시 해 주세요.',
           icon: Icons.location_off_rounded,
           showSettings: true,
         );
       case LocationFailure.unavailable:
         return const AttendancePermissionCopy(
           title: '위치를 확인하지 못했어요',
-          message: '위치 신호가 약해요. 창가나 건물 밖에서 잠시 뒤 다시 찍어 주세요.',
+          message: '위치 신호가 약해요. 건물 밖이나 창가에서 잠시 뒤 다시 해 주세요.',
           icon: Icons.location_searching_rounded,
           showSettings: false,
         );

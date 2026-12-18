@@ -292,7 +292,7 @@ class HomeRegisterConfirmSheet extends StatelessWidget {
         ),
         confirm: SeedButton(
           key: const ValueKey('home-register-confirm'),
-          label: '등록하고 출퇴근 찍기',
+          label: '등록하고 출퇴근하기',
           size: SeedButtonSize.large,
           onPressed: () => Navigator.of(context).pop(true),
         ),

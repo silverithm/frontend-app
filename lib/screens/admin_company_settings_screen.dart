@@ -12,6 +12,7 @@ import '../widgets/common/index.dart';
 import '../widgets/seed/seed_button.dart';
 import 'admin_payment_screen.dart';
 import 'login_screen.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 class AdminCompanySettingsScreen extends StatefulWidget {
   const AdminCompanySettingsScreen({super.key});
@@ -117,13 +118,7 @@ class _AdminCompanySettingsScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '회사 상세 정보',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      const SeedSectionHeader(title: '회사 상세 정보'),
                       const SizedBox(height: AppSpacing.space5),
 
                       // 회사명
@@ -154,13 +149,7 @@ class _AdminCompanySettingsScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '관리자 정보',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      const SeedSectionHeader(title: '관리자 정보'),
                       const SizedBox(height: AppSpacing.space5),
 
                       // 관리자명
@@ -193,13 +182,7 @@ class _AdminCompanySettingsScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '구독 정보',
-                            style: AppTypography.heading6.copyWith(
-                              color: AppSemanticColors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          const SeedSectionHeader(title: '구독 정보'),
                           const SizedBox(height: AppSpacing.space5),
                           _buildSubscriptionStatus(subscriptionProvider),
                         ],
@@ -430,13 +413,7 @@ class _AdminCompanySettingsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '계정 관리',
-            style: AppTypography.heading6.copyWith(
-              color: AppSemanticColors.textPrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          const SeedSectionHeader(title: '계정 관리'),
           const SizedBox(height: AppSpacing.space4),
 
           // 관리자 회원탈퇴 버튼

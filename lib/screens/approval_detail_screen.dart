@@ -31,6 +31,7 @@ import 'approval_detail_loader_screen.dart';
 import '../widgets/approval/approval_flow_cards.dart';
 import 'hwp_editor_screen.dart';
 import '../widgets/common/member_avatar.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 class ApprovalDetailScreen extends StatefulWidget {
   final ApprovalRequest approval;
@@ -534,15 +535,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        '첨부파일',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                        ),
-                      ),
-                    ),
+                    SeedSectionHeader(title: '첨부파일'),
                     const SizedBox(height: AppSpacing.space3),
                     Material(
                       color: AppSemanticColors.fillDefault,
@@ -674,15 +667,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        '결재 의견',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                        ),
-                      ),
-                    ),
+                    SeedSectionHeader(title: '결재 의견'),
                     for (final step in _approval.approvalLine)
                       if ((step.comment ?? '').trim().isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.space3),
@@ -726,21 +711,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpacing.space2,
-                      runSpacing: AppSpacing.space1,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            '처리 정보',
-                            style: AppTypography.heading6.copyWith(
-                              color: AppSemanticColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        AppTag(
+                    SeedSectionHeader(title: '처리 정보', badge: AppTag(
                           label: isApproved ? '승인' : '반려',
                           tone: isApproved
                               ? AppTagTone.success
@@ -748,9 +719,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                           icon: isApproved
                               ? Icons.check_circle_outline
                               : Icons.cancel_outlined,
-                        ),
-                      ],
-                    ),
+                        )),
                     const SizedBox(height: AppSpacing.space3),
                     if (_approval.processedByName == null)
                       _buildInfoRow(Icons.person_outline, '처리자', '-')
@@ -779,15 +748,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        '반려 사유',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                        ),
-                      ),
-                    ),
+                    SeedSectionHeader(title: '반려 사유'),
                     const SizedBox(height: AppSpacing.space3),
                     Text(
                       keepAll(_approval.rejectReason!),

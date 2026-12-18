@@ -201,12 +201,18 @@ void main() {
         MentionStyleKind.elder,
         onBrand: false,
       );
-      expect(elder.foreground, const Color(0xFFB45309));
-      expect(elder.background.a, closeTo(0.14, 0.01));
+      // 2026-12-18 "태그 시 조금 더 찐하게" — 진한 갈색 글자 + 꽉 찬 호박 면
+      expect(elder.foreground, const Color(0xFF92400E));
+      expect(elder.background, const Color(0xFFFDE68A));
     });
 
-    test('내 말풍선(틸): 모두 흰 글자·흰 22%', () {
-      for (final k in MentionStyleKind.values) {
+    test('내 말풍선(틸): 어르신 태그만 호박 면 그대로, 나머지는 흰 글자·흰 22%', () {
+      final elder = MentionChipColors.of(MentionStyleKind.elder, onBrand: true);
+      expect(elder.foreground, const Color(0xFF78350F));
+      expect(elder.background, const Color(0xFFFDE68A));
+      for (final k in MentionStyleKind.values.where(
+        (k) => k != MentionStyleKind.elder,
+      )) {
         final c = MentionChipColors.of(k, onBrand: true);
         expect(c.foreground, Colors.white);
         expect(c.background.a, closeTo(0.22, 0.01));

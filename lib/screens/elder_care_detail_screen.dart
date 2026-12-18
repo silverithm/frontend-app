@@ -6,6 +6,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/common/app_card.dart';
 import 'elder_care_edit_screen.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 /// 어르신 케어 정보 상세 — 기본·건강·식사·목욕·투약·차량·자리·메모를 섹션으로 읽는다.
 ///
@@ -262,15 +263,7 @@ class _Section extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: AppTypography.heading6.copyWith(
-                  color: AppSemanticColors.textPrimary,
-                ),
-              ),
-            ),
+            SeedSectionHeader(title: title),
             const SizedBox(height: AppSpacing.space2),
             for (final row in rows)
               Padding(

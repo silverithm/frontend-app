@@ -218,9 +218,9 @@ void main() {
           checkInTime: '08:12',
         ),
       );
-      expect(v.title, '지금 퇴근으로 찍을까요?');
+      expect(v.title, '지금 퇴근할까요?');
       expect(v.primaryLabel, '퇴근하기');
-      expect(v.cancelLabel, '취소');
+      expect(v.cancelLabel, '아니요');
       expect(v.askCheckOut, isTrue);
     });
 
@@ -235,7 +235,7 @@ void main() {
         ),
       );
       expect(v.title, '어르신 댁에서 멀어요');
-      expect(v.message, '가장 가까운 김순자 어르신 댁까지 320m예요. 댁 150m 안에서 다시 눌러 주세요.');
+      expect(v.message, '가장 가까운 김순자 어르신 댁까지 320m예요. 댁 150m 안에서 다시 해 주세요.');
       expect(v.extraLabel, '여기를 어르신 댁으로 등록');
       expect(
         homeCheckResultView(
@@ -250,7 +250,7 @@ void main() {
         const HomeCheckResult(code: HomeCheckCode.atCenter),
       );
       expect(v.title, '센터 안이에요');
-      expect(v.message, '센터에서는 QR로 찍어 주세요.');
+      expect(v.message, '센터에서는 QR로 출퇴근해 주세요.');
       expect(v.primaryLabel, 'QR 찍기');
       expect(v.cancelLabel, '닫기');
       expect(v.extraLabel, isNull);
@@ -265,7 +265,7 @@ void main() {
         homeCheckResultView(
           const HomeCheckResult(code: HomeCheckCode.lowAccuracy),
         ).message,
-        '건물 밖에서 잠시 기다렸다가 다시 눌러 주세요.',
+        '건물 밖이나 창가에서 잠시 뒤 다시 해 주세요.',
       );
       final no = homeCheckResultView(
         const HomeCheckResult(code: HomeCheckCode.noHomes, canRegister: true),
@@ -366,10 +366,7 @@ void main() {
       expect(await p.registerHere(31), isA<HomeRegistered>());
       expect(api.registerCalls.single['elderlyId'], 31);
 
-      api.registerFailWith = ApiException(
-        '센터 안에서는 어르신 댁으로 등록할 수 없어요',
-        409,
-      );
+      api.registerFailWith = ApiException('센터 안에서는 어르신 댁으로 등록할 수 없어요', 409);
       final o = await p.registerHere(31) as HomeRegisterFailed;
       expect(o.message, contains('센터 안에서는'));
 
@@ -416,7 +413,7 @@ void main() {
         api,
         FakeLocationReader(okFix()),
       );
-      expect(find.text('QR 찍고 출근하기'), findsOneWidget);
+      expect(find.text('QR로 출근하기'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('attendance-action-home')),
         findsNothing,
@@ -491,7 +488,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('attendance-action-home')));
       await tester.pumpAndSettle();
-      expect(find.text('지금 퇴근으로 찍을까요?'), findsOneWidget);
+      expect(find.text('지금 퇴근할까요?'), findsOneWidget);
       await tester.tap(find.text('퇴근하기').last);
       await tester.pumpAndSettle();
       expect(api.homeCalls.map((c) => c['mode']), ['AUTO', 'CHECK_OUT']);
@@ -518,7 +515,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('attendance-action-home')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('취소'));
+      await tester.tap(find.text('아니요'));
       await tester.pumpAndSettle();
       expect(api.homeCalls, hasLength(1));
     });
@@ -661,7 +658,7 @@ void main() {
 
     testWidgets('관리자 — 같은 칸 + "직원 출근 12 · 아직 3명"', (tester) async {
       await loadAdmin(tester, adminApi());
-      expect(find.text('QR 찍고 출근하기'), findsOneWidget);
+      expect(find.text('QR로 출근하기'), findsOneWidget);
       expect(find.text('직원 출근 12 · 아직 3명'), findsOneWidget);
     });
 

@@ -187,7 +187,7 @@ class AttendanceProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint('[Attendance] qr-check 실패: $e');
         return const AttendanceScanNetworkFailed(
-          '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 찍어 주세요.',
+          '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 해 주세요.',
         );
       }
       final result = QrCheckResult.fromJson(res);
@@ -237,7 +237,7 @@ class AttendanceProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint('[Attendance] home-check 실패: $e');
         return const HomeCheckNetworkFailed(
-          '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 눌러 주세요.',
+          '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 해 주세요.',
         );
       }
       final result = HomeCheckResult.fromJson(res);
@@ -281,7 +281,7 @@ class AttendanceProvider extends ChangeNotifier {
         return HomeRegisterFailed(e.message);
       } catch (e) {
         debugPrint('[Attendance] 댁 등록 실패: $e');
-        return const HomeRegisterFailed('등록하지 못했어요. 네트워크를 확인하고 다시 눌러 주세요.');
+        return const HomeRegisterFailed('등록하지 못했어요. 네트워크를 확인하고 다시 해 주세요.');
       }
     } finally {
       _submitting = false;

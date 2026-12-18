@@ -92,7 +92,7 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
                     ? const AppEmptyState(
                         icon: Icons.event_available_outlined,
                         title: '이 달 기록이 없어요',
-                        description: 'QR을 찍어 출근하면 여기에 쌓여요.',
+                        description: '출근하면 여기에 쌓여요.',
                       )
                     : _RecordList(records: records, todayKey: _todayKey),
             },

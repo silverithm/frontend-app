@@ -28,6 +28,30 @@ String? parseAttendQrUrl(String? raw) {
 /// 결과 시트의 어조 — 색과 아이콘을 정한다.
 enum AttendanceTone { success, warning, error, neutral }
 
+/// 근무 중에 또 찍었을 때의 물음 — QR·어르신 댁이 같은 시트를 쓴다.
+AttendanceResultView confirmCheckOutView(String? inTime) =>
+    AttendanceResultView(
+      title: '지금 퇴근할까요?',
+      message: inTime == null
+          ? '오늘 이미 출근했어요.'
+          : '오늘 ${clockLabel(inTime)}에 출근했어요.',
+      tone: AttendanceTone.neutral,
+      primaryLabel: '퇴근하기',
+      cancelLabel: '아니요',
+      askCheckOut: true,
+    );
+
+/// 퇴근한 지 얼마 안 돼 또 찍었을 때의 물음 — QR·어르신 댁이 같은 시트를 쓴다.
+AttendanceResultView alreadyOutView(String outTime) => AttendanceResultView(
+  title: '이미 퇴근했어요',
+  message: '오늘 ${clockLabel(outTime)}에 퇴근했어요. 퇴근 시간을 지금으로 바꿀까요?',
+  tone: AttendanceTone.neutral,
+  primaryLabel: '지금으로 바꾸기',
+  cancelLabel: '그대로 두기',
+  askCheckOut: true,
+  againLabel: '다시 출근하기',
+);
+
 /// 결과 시트 한 장에 필요한 모든 것 — 화면은 이 값만 그린다.
 class AttendanceResultView {
   const AttendanceResultView({
@@ -41,6 +65,7 @@ class AttendanceResultView {
     this.cancelLabel,
     this.extraLabel,
     this.mapLabel,
+    this.againLabel,
   });
 
   final String title;
@@ -65,6 +90,9 @@ class AttendanceResultView {
 
   /// '지도에서 보기' 단추 글자 — 어르신 댁에서 멀 때 가까운 댁 좌표가 있을 때만 켠다. 시트가 map으로 닫힌다
   final String? mapLabel;
+
+  /// '다시 출근하기' 단추 글자 — 퇴근한 뒤 다시 일하러 온 사람. 시트가 again으로 닫힌다
+  final String? againLabel;
 }
 
 /// "09:02" → "오전 9:02"
@@ -96,7 +124,7 @@ AttendanceResultView attendanceResultView(QrCheckResult r) {
     case QrCheckCode.checkIn:
       return AttendanceResultView(
         title: '출근했어요',
-        message: '$site에서 출근이 기록됐어요.',
+        message: site,
         detail: clockLabel(r.time ?? r.checkInTime),
         tone: AttendanceTone.success,
       );
@@ -106,21 +134,14 @@ AttendanceResultView attendanceResultView(QrCheckResult r) {
         title: '퇴근했어요',
         message: inAt == null
             ? '오늘도 수고하셨어요.'
-            : '오늘도 수고하셨어요. 출근은 ${clockLabel(inAt)}였어요.',
+            : '출근 ${clockLabel(inAt)} · 오늘도 수고하셨어요.',
         detail: clockLabel(r.time ?? r.checkOutTime),
         tone: AttendanceTone.success,
       );
     case QrCheckCode.needConfirmCheckOut:
-      final inAt = r.checkInTime;
-      return AttendanceResultView(
-        title: '퇴근으로 기록할까요?',
-        message: inAt == null
-            ? '오늘 이미 출근을 찍었어요. 지금 찍으면 퇴근으로 기록돼요.'
-            : '오늘 ${clockLabel(inAt)}에 출근을 찍었어요. 지금 찍으면 퇴근으로 기록돼요.',
-        tone: AttendanceTone.neutral,
-        primaryLabel: '퇴근으로 기록',
-        askCheckOut: true,
-      );
+      // 퇴근 시각이 함께 오면 근무 중이 아니라 방금 퇴근한 사람이다
+      if (r.checkOutTime != null) return alreadyOutView(r.checkOutTime!);
+      return confirmCheckOutView(r.checkInTime);
     case QrCheckCode.outOfRange:
       final d = r.distanceM;
       final radius = r.radiusM;
@@ -128,21 +149,21 @@ AttendanceResultView attendanceResultView(QrCheckResult r) {
           ? '센터에서 너무 멀어요'
           : '$site에서 ${distanceLabel(d)} 떨어져 있어요';
       final tail = radius == null
-          ? '센터 가까이에서 다시 찍어 주세요.'
-          : '${distanceLabel(radius)} 안에서만 인정돼요';
+          ? '센터 가까이에서 다시 해 주세요.'
+          : '${distanceLabel(radius)} 안에서 다시 해 주세요.';
       return AttendanceResultView(
         title: '센터 밖이에요',
         message: '$lead · $tail',
         tone: AttendanceTone.error,
-        primaryLabel: '다시 찍기',
+        primaryLabel: '다시 시도',
         canRetry: true,
       );
     case QrCheckCode.lowAccuracy:
       return const AttendanceResultView(
         title: '위치가 정확하지 않아요',
-        message: '위치 신호가 약해 확인하지 못했어요. 건물 밖이나 창가에서 잠시 뒤 다시 찍어 주세요.',
+        message: '위치 신호가 약해 확인하지 못했어요. 건물 밖이나 창가에서 잠시 뒤 다시 해 주세요.',
         tone: AttendanceTone.warning,
-        primaryLabel: '다시 찍기',
+        primaryLabel: '다시 시도',
         canRetry: true,
       );
     case QrCheckCode.badQr:
@@ -150,13 +171,13 @@ AttendanceResultView attendanceResultView(QrCheckResult r) {
         title: '사용할 수 없는 QR이에요',
         message: '우리 센터 출퇴근 QR이 아니거나 새로 바뀐 QR이에요. 센터에 붙은 최신 QR을 찍어 주세요.',
         tone: AttendanceTone.error,
-        primaryLabel: '다시 찍기',
+        primaryLabel: '다시 시도',
         canRetry: true,
       );
     case QrCheckCode.siteNotSet:
       return const AttendanceResultView(
         title: '센터 위치가 아직 없어요',
-        message: '관리자가 센터 위치를 등록해야 출퇴근을 찍을 수 있어요. 관리자에게 알려 주세요.',
+        message: '관리자가 센터 위치를 등록해야 출퇴근할 수 있어요. 관리자에게 알려 주세요.',
         tone: AttendanceTone.warning,
       );
     case QrCheckCode.unknown:
@@ -181,14 +202,15 @@ String todayStatusLabel(AttendanceDay? today) {
 }
 
 /// 홈 카드의 큰 단추 글자
-/// 퇴근을 마친 뒤에도 단추는 남는다 — 일찍 찍었으면 다시 찍어 퇴근 시간을 늦출 수 있다(서버가 되물은 뒤 덮어쓴다)
+/// 퇴근을 마친 뒤에도 단추는 남는다 — 오전·오후로 나눠 일하는 사람이 다시 출근한다.
+/// 방금 퇴근했으면 서버가 되물어 퇴근 시간만 바꿀 수도 있다.
 String todayActionLabel(AttendanceDay? today) {
   switch (todayStateOf(today)) {
     case TodayAttendanceState.before:
-      return 'QR 찍고 출근하기';
+      return 'QR로 출근하기';
     case TodayAttendanceState.working:
-      return 'QR 찍고 퇴근하기';
+      return 'QR로 퇴근하기';
     case TodayAttendanceState.done:
-      return '퇴근 다시 찍기';
+      return '다시 출근하기';
   }
 }

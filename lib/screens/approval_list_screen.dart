@@ -20,6 +20,7 @@ import '../widgets/approval/approval_card.dart';
 import '../widgets/seed/seed_button.dart';
 import 'approval_detail_screen.dart';
 import 'approval_form_screen.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 class ApprovalListScreen extends StatefulWidget {
   final bool showAppBar;
@@ -334,15 +335,7 @@ class _ApprovalListScreenState extends State<ApprovalListScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  '결재 현황',
-                                  style: AppTypography.heading6.copyWith(
-                                    color: AppSemanticColors.textPrimary,
-                                  ),
-                                ),
-                              ),
+                              SeedSectionHeader(title: '결재 현황'),
                               const SizedBox(height: AppSpacing.space4),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -564,25 +557,9 @@ class _ApprovalListScreenState extends State<ApprovalListScreen>
         AppSpacing.screenGutter,
         AppSpacing.space2_5,
       ),
-      child: Row(
-        children: [
-          Flexible(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.titleMedium.copyWith(
-                  color: AppSemanticColors.textPrimary,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.space2),
-          // 카운트 태그 — B안 옅은 알약
-          AppTag(label: count.toString(), tone: tone),
-        ],
+      child: SeedSectionHeader(
+        title: title,
+        badge: AppTag(label: count.toString(), tone: tone),
       ),
     );
   }

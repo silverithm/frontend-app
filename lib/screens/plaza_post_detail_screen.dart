@@ -19,6 +19,7 @@ import '../widgets/seed/seed_text_field.dart';
 import 'plaza_screen.dart'
     show plazaBoardLabel, plazaIsJobBoard, showPlazaPostEditor;
 import '../widgets/common/app_tag.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 /// 광장 게시글 상세 + 댓글
 class PlazaPostDetailScreen extends StatefulWidget {
@@ -241,15 +242,7 @@ class _PlazaPostDetailScreenState extends State<PlazaPostDetailScreen> {
                                   AppSpacing.space3,
                                   AppSpacing.space2,
                                 ),
-                                child: Semantics(
-                                  header: true,
-                                  child: Text(
-                                    '댓글 ${comments.length}',
-                                    style: AppTypography.heading6.copyWith(
-                                      color: AppSemanticColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
+                                child: SeedSectionHeader(title: '댓글 ${comments.length}'),
                               ),
                               ...comments.map(
                                 (comment) => _PlazaCommentItem(

@@ -1356,7 +1356,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 AppSpacing.space3,
                                 AppSpacing.space1,
                               ),
-                              child: SeedSectionHeader(title: '약관 및 정책'),
+                              child: SeedSectionHeader(
+                                title: '약관 및 정책',
+                                divider: false,
+                              ),
                             ),
 
                             // 약관 링크들

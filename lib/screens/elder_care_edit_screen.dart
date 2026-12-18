@@ -9,6 +9,7 @@ import '../widgets/common/app_card.dart';
 import '../widgets/common/app_snackbar.dart';
 import '../widgets/seed/seed_button.dart';
 import '../widgets/seed/seed_text_field.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 /// 어르신 케어 정보 수정.
 ///
@@ -346,15 +347,7 @@ class _ElderCareEditScreenState extends State<ElderCareEditScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: AppTypography.heading6.copyWith(
-                  color: AppSemanticColors.textPrimary,
-                ),
-              ),
-            ),
+            SeedSectionHeader(title: title),
             for (var i = 0; i < children.length; i++) ...[
               const SizedBox(height: AppSpacing.space4),
               children[i],

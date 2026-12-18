@@ -156,6 +156,7 @@ class AppColors {
   static const Color careTealDarker = Color(0xFF084843); // 눌림(active) — 주색 한 단계 더 진하게
   static const Color careTealInkSoft = Color(0xFFE1F0EE); // 진한 틸 위 보조 글자 (4.7:1)
   static const Color careTealTint = Color(0xFFF1F7F6); // 기본 틸 6%
+  static const Color careTealRule = Color(0xFF93C4BF); // 기본 틸 45% — 제목 아래 선
   static const Color careTealTintLine = Color(0xFFC3DDDB); // 기본 틸 25%
   // B안(2026-11-12) 옅은 틸 — 둥근 아이콘 바탕·숫자 알약·아바타·안내 띠. 위 6%보다 한 단계 짙어
   // 회색 바탕·흰 카드 위에서 모두 보인다. 이 위 진한 틸 글자(careTealDeep) 6.8:1.
@@ -289,6 +290,9 @@ class AppSemanticColors {
   static const Color subheaderLink = AppColors.careTealDeep;
   // 묶음 제목 앞 세로 막대("내 업무"·"소통")
   static const Color sectionMarker = AppColors.careTeal;
+  // 칸·구역 제목 글자(흰 바탕 5.5:1)와 그 아래 선 — 2026-12-18 "제목에 초록색과 구분선"
+  static const Color sectionTitle = AppColors.careTeal;
+  static const Color sectionTitleRule = AppColors.careTealRule;
 
   // Brand (케어브이 틸 — Seed bg.brand-*)
   static const Color brandDefault = AppColors.careTeal;

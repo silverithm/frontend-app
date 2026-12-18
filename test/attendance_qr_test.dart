@@ -58,9 +58,28 @@ void main() {
         _r('NEED_CONFIRM_CHECK_OUT', extra: {'checkInTime': '09:02'}),
       );
       expect(v.askCheckOut, isTrue);
-      expect(v.title, '퇴근으로 기록할까요?');
-      expect(v.primaryLabel, '퇴근으로 기록');
+      expect(v.title, '지금 퇴근할까요?');
+      expect(v.primaryLabel, '퇴근하기');
     });
+
+    test(
+      'NEED_CONFIRM_CHECK_OUT에 퇴근 시각이 오면 방금 퇴근한 사람 — 퇴근 시간 바꾸기·다시 출근하기·그대로 두기',
+      () {
+        final v = attendanceResultView(
+          QrCheckResult.fromJson(const {
+            'result': 'NEED_CONFIRM_CHECK_OUT',
+            'checkInTime': '09:02',
+            'checkOutTime': '18:01',
+          }),
+        );
+        expect(v.title, '이미 퇴근했어요');
+        expect(v.message, contains('오후 6:01'));
+        expect(v.askCheckOut, isTrue);
+        expect(v.primaryLabel, '지금으로 바꾸기');
+        expect(v.againLabel, '다시 출근하기');
+        expect(v.cancelLabel, '그대로 두기');
+      },
+    );
 
     test('OUT_OF_RANGE는 거리와 반경을 문구에 넣는다', () {
       final v = attendanceResultView(
@@ -69,7 +88,7 @@ void main() {
           extra: {'distanceM': 230, 'radiusM': 100, 'siteLabel': '센터'},
         ),
       );
-      expect(v.message, '센터에서 230m 떨어져 있어요 · 100m 안에서만 인정돼요');
+      expect(v.message, '센터에서 230m 떨어져 있어요 · 100m 안에서 다시 해 주세요.');
       expect(v.tone, AttendanceTone.error);
       expect(v.canRetry, isTrue);
     });
@@ -79,7 +98,7 @@ void main() {
         _r('OUT_OF_RANGE', extra: {'distanceM': 1530, 'radiusM': 500}),
       );
       expect(v.message, contains('1.5km'));
-      expect(v.message, contains('500m 안에서만'));
+      expect(v.message, contains('500m 안에서 다시'));
     });
 
     test('OUT_OF_RANGE — 거리가 비어도 문구가 비지 않는다', () {
@@ -119,17 +138,17 @@ void main() {
 
     test('오늘 상태 → 카드 문구·단추', () {
       expect(todayStatusLabel(null), '출근 전');
-      expect(todayActionLabel(null), 'QR 찍고 출근하기');
+      expect(todayActionLabel(null), 'QR로 출근하기');
       const working = AttendanceDay(date: '2026-11-28', checkInTime: '09:02');
       expect(todayStatusLabel(working), '출근 09:02');
-      expect(todayActionLabel(working), 'QR 찍고 퇴근하기');
+      expect(todayActionLabel(working), 'QR로 퇴근하기');
       const done = AttendanceDay(
         date: '2026-11-28',
         checkInTime: '09:02',
         checkOutTime: '18:05',
       );
       expect(todayStatusLabel(done), '퇴근 18:05');
-      expect(todayActionLabel(done), '퇴근 다시 찍기');
+      expect(todayActionLabel(done), '다시 출근하기');
     });
 
     test('MyAttendance·AttendanceDaily 파싱은 빈 값에도 안전하다', () {

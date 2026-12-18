@@ -15,9 +15,9 @@ import '../common/app_card.dart';
 import '../seed/seed_button.dart';
 import 'home_check_flow.dart';
 
-/// 홈의 출퇴근 칸 — 오늘 상태 한 줄 + 큰 단추(QR 찍고 출근/퇴근하기).
+/// 홈의 출퇴근 칸 — 오늘 상태 한 줄 + 큰 단추(QR로 출근하기/퇴근하기).
 ///
-/// 어르신 댁 출퇴근이 켜져 있으면(`ways.home`) 어르신 댁에서 찍는 큰 단추 + 글자 단추 "센터에서는 QR로 찍기".
+/// 어르신 댁 출퇴근이 켜져 있으면(`ways.home`) 어르신 댁에서 찍는 큰 단추 + 글자 단추 "센터에서는 QR로".
 /// 관리자도 같은 칸을 맨 위에 보고, 아래에 직원 출근 현황 한 줄이 붙는다.
 class AttendanceHomeCard extends StatelessWidget {
   const AttendanceHomeCard({
@@ -142,10 +142,15 @@ class AttendanceHomeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '출퇴근',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppSemanticColors.textSecondary,
+                    // 칸 제목은 초록 — 2026-12-18 "제목에 초록색" (상태 글자가 이 칸의 주인공이라 크기는 그대로)
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        '출퇴근',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppSemanticColors.sectionTitle,
+                          fontWeight: AppTypography.fontWeightSemibold,
+                        ),
                       ),
                     ),
                     Text(

@@ -13,12 +13,24 @@ class MentionChipColors {
   final Color foreground;
   final Color background;
 
-  /// 어르신 태그의 호박색 글자 — 틸과 겹치지 않는 따뜻한 색
-  static const amber = Color(0xFFB45309);
+  /// 어르신 태그 — 진한 갈색 글자 + 꽉 찬 호박 면(대비 6.6:1). 2026-12-18 숲속 원장 "태그 시 조금 더 찐하게".
+  /// 그 전(#B45309 글자 위 14% 면)은 본문 속에서 묻혔다. 웹 `.carev-mention[data-kind="elder"]`와 같은 값.
+  static const amber = Color(0xFF92400E);
+  static const amberWash = Color(0xFFFDE68A);
+
+  /// 내(틸) 말풍선 위 어르신 태그 글자 — 한 단계 더 진하게
+  static const amberOnBrand = Color(0xFF78350F);
 
   static MentionChipColors of(MentionStyleKind kind, {required bool onBrand}) {
+    if (onBrand && kind == MentionStyleKind.elder) {
+      // 어르신 태그만은 내 말풍선에서도 호박 면 그대로 — 바로 보이게
+      return const MentionChipColors(
+        foreground: amberOnBrand,
+        background: amberWash,
+      );
+    }
     if (onBrand) {
-      // 내 말풍선(틸) 위 — 모든 종류가 흰 글자·흰 22% 바탕
+      // 내 말풍선(틸) 위 — 흰 글자·흰 22% 바탕
       return MentionChipColors(
         foreground: AppSemanticColors.textInverse,
         background: AppSemanticColors.textInverse.withValues(alpha: 0.22),
@@ -31,9 +43,9 @@ class MentionChipColors {
           background: AppSemanticColors.interactivePrimaryDefault,
         );
       case MentionStyleKind.elder:
-        return MentionChipColors(
+        return const MentionChipColors(
           foreground: amber,
-          background: amber.withValues(alpha: 0.14),
+          background: amberWash,
         );
       case MentionStyleKind.team:
       case MentionStyleKind.member:

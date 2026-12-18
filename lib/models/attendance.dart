@@ -41,7 +41,10 @@ enum QrCheckCode {
 /// 찍는 방식 — AUTO는 서버가 출근/퇴근을 정하고, CHECK_OUT은 퇴근을 확정해 다시 보낼 때.
 enum QrCheckMode {
   auto('AUTO'),
-  checkOut('CHECK_OUT');
+  checkOut('CHECK_OUT'),
+
+  /// 퇴근한 뒤 '다시 출근하기'를 직접 고른 것 — 서버가 기다리는 시간 없이 새 출근을 연다
+  checkIn('CHECK_IN');
 
   const QrCheckMode(this.wire);
   final String wire;

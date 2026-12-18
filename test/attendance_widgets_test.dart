@@ -73,6 +73,100 @@ void main() {
     expect(find.byType(AttendanceScanScreen), findsNothing);
   });
 
+  Widget pushHost(ScannerHarness harness) => Builder(
+    builder: (context) => Scaffold(
+      body: TextButton(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AttendanceScanScreen(scannerBuilder: harness.build),
+          ),
+        ),
+        child: const Text('열기'),
+      ),
+    ),
+  );
+
+  testWidgets(
+    '스캔 화면 — 퇴근 결과를 닫고 화면이 닫히는 동안 같은 QR을 또 읽어도 다시 보내지 않는다(2026-12-18 두 번 출근)',
+    (tester) async {
+      final api = FakeAttendanceApi()
+        ..qrResponse = {
+          'result': 'CHECK_OUT',
+          'time': '18:01',
+          'checkInTime': '09:02',
+        };
+      final harness = ScannerHarness();
+      await tester.pumpWidget(
+        _app(pushHost(harness), api: api, loc: FakeLocationReader(okFix())),
+      );
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      harness.events!.onDetected(goodUrl);
+      await tester.pumpAndSettle();
+      expect(find.text('퇴근했어요'), findsOneWidget);
+
+      await tester.tap(find.text('확인'));
+      await tester.pump(); // 화면이 닫히기 시작 — 카메라는 아직 돌고 있다
+      harness.events!.onDetected(goodUrl);
+      await tester.pump(const Duration(milliseconds: 60));
+      harness.events!.onDetected(goodUrl);
+      await tester.pumpAndSettle();
+      expect(api.qrCalls, hasLength(1));
+      expect(find.byType(AttendanceScanScreen), findsNothing);
+    },
+  );
+
+  testWidgets('스캔 화면 — 방금 퇴근한 사람이 또 찍으면 묻고, 다시 출근하기는 CHECK_IN으로 보낸다', (
+    tester,
+  ) async {
+    final api = FakeAttendanceApi()
+      ..qrResponse = {
+        'result': 'NEED_CONFIRM_CHECK_OUT',
+        'checkInTime': '09:02',
+        'checkOutTime': '12:00',
+      };
+    final harness = ScannerHarness();
+    await tester.pumpWidget(
+      _app(pushHost(harness), api: api, loc: FakeLocationReader(okFix())),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    harness.events!.onDetected(goodUrl);
+    await tester.pumpAndSettle();
+    expect(find.text('이미 퇴근했어요'), findsOneWidget);
+
+    api.qrResponse = {'result': 'CHECK_IN', 'time': '12:20'};
+    await tester.tap(find.text('다시 출근하기'));
+    await tester.pumpAndSettle();
+    expect(api.qrCalls.map((c) => c['mode']), ['AUTO', 'CHECK_IN']);
+    expect(find.text('출근했어요'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AttendanceScanScreen), findsNothing);
+  });
+
+  testWidgets('스캔 화면 — 퇴근할까요?에 아니요면 화면을 닫고 더 묻지 않는다', (tester) async {
+    final api = FakeAttendanceApi()
+      ..qrResponse = {
+        'result': 'NEED_CONFIRM_CHECK_OUT',
+        'checkInTime': '09:02',
+      };
+    final harness = ScannerHarness();
+    await tester.pumpWidget(
+      _app(pushHost(harness), api: api, loc: FakeLocationReader(okFix())),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    harness.events!.onDetected(goodUrl);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('아니요'));
+    await tester.pumpAndSettle();
+    harness.events!.onDetected(goodUrl);
+    await tester.pumpAndSettle();
+    expect(api.qrCalls, hasLength(1));
+    expect(find.byType(AttendanceScanScreen), findsNothing);
+  });
+
   testWidgets('스캔 화면 — 출퇴근 QR이 아니면 안내만 하고 서버를 부르지 않는다', (tester) async {
     final api = FakeAttendanceApi();
     final harness = ScannerHarness();
@@ -105,20 +199,20 @@ void main() {
     );
     harness.events!.onDetected(goodUrl);
     await tester.pumpAndSettle();
-    expect(find.text('퇴근으로 기록할까요?'), findsOneWidget);
+    expect(find.text('지금 퇴근할까요?'), findsOneWidget);
 
     api.qrResponse = {
       'result': 'CHECK_OUT',
       'time': '18:05',
       'checkInTime': '09:02',
     };
-    await tester.tap(find.text('퇴근으로 기록'));
+    await tester.tap(find.text('퇴근하기').last);
     await tester.pumpAndSettle();
     expect(api.qrCalls.map((c) => c['mode']), ['AUTO', 'CHECK_OUT']);
     expect(find.text('퇴근했어요'), findsOneWidget);
   });
 
-  testWidgets('스캔 화면 — 센터 밖: 거리 문구와 다시 찍기, 화면은 그대로', (tester) async {
+  testWidgets('스캔 화면 — 센터 밖: 거리 문구와 다시 시도, 화면은 그대로', (tester) async {
     final api = FakeAttendanceApi()
       ..qrResponse = {
         'result': 'OUT_OF_RANGE',
@@ -136,8 +230,11 @@ void main() {
     );
     harness.events!.onDetected(goodUrl);
     await tester.pumpAndSettle();
-    expect(find.text('숲속센터에서 230m 떨어져 있어요 · 100m 안에서만 인정돼요'), findsOneWidget);
-    await tester.tap(find.text('다시 찍기'));
+    expect(
+      find.text('숲속센터에서 230m 떨어져 있어요 · 100m 안에서 다시 해 주세요.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScanScreen), findsOneWidget);
   });
@@ -215,7 +312,7 @@ void main() {
       ),
     );
     expect(find.text('출근 전'), findsOneWidget);
-    expect(find.text('QR 찍고 출근하기'), findsOneWidget);
+    expect(find.text('QR로 출근하기'), findsOneWidget);
 
     api.meResponse = {
       'today': {'date': '2026-11-28', 'checkInTime': '09:02'},
@@ -224,7 +321,7 @@ void main() {
     await provider.loadToday();
     await tester.pump();
     expect(find.text('출근 09:02'), findsOneWidget);
-    expect(find.text('QR 찍고 퇴근하기'), findsOneWidget);
+    expect(find.text('QR로 퇴근하기'), findsOneWidget);
 
     api.meResponse = {
       'today': {

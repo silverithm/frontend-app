@@ -238,15 +238,34 @@ List<AttendanceRow> filterRows(
   required String date,
   required String todayKey,
 }) {
-  if (filter == AttendanceFilter.all) return rows;
-  return [
-    for (final r in rows)
-      if (_matchesFilter(
-        statusOfRow(r, date: date, todayKey: todayKey),
-        filter,
-      ))
-        r,
-  ];
+  final picked = filter == AttendanceFilter.all
+      ? rows
+      : [
+          for (final r in rows)
+            if (_matchesFilter(
+              statusOfRow(r, date: date, todayKey: todayKey),
+              filter,
+            ))
+              r,
+        ];
+  return vacationFirst(picked);
+}
+
+/// 휴무자를 맨 위로 — 2026-12-18 숲속 원장 "출퇴근 볼 때 휴무자들 위로". 하루 쉰 사람(출근 없음) →
+/// 반차 등 휴무가 있으면서 출근한 사람 → 나머지. 같은 무리 안은 서버 순서(관리자 먼저·이름순) 그대로.
+/// 웹 attendanceView.ts `vacationFirst`와 같은 규칙.
+List<AttendanceRow> vacationFirst(List<AttendanceRow> rows) {
+  int rank(AttendanceRow r) => r.vacation == null
+      ? 2
+      : r.hasCheckedIn
+      ? 1
+      : 0;
+  final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
+  indexed.sort((a, b) {
+    final k = rank(a.$2).compareTo(rank(b.$2));
+    return k != 0 ? k : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
 }
 
 /// 칩 줄에 보일 칸들 — 지난 날에 '퇴근 안 찍음'이 1 이상이면 맨 앞에 강조해 둔다. 오늘은 숨긴다.
@@ -274,7 +293,7 @@ String filterLabel(AttendanceFilter f, {required bool isPast}) => switch (f) {
 // ── 장소 ──
 
 /// "어르신 댁 김순자 → 박말순" — 어르신 댁(HOME)으로 찍은 쪽만. 둘 다 아니면 null.
-/// 출근만 어르신 댁이고 퇴근이 다른 방식이면 "출근 어르신 댁 …", 퇴근만이면 "퇴근 어르신 댁 …".
+/// 출근만 어르신 댁이고 퇴근이 다른 방식이면 "김순자 어르신 댁에서 출근", 퇴근만이면 "… 어르신 댁에서 퇴근"(2026-12-18 단어 정리).
 /// 아직 퇴근 전이면 접두어 없이 "어르신 댁 …".
 String? placeSummary({
   String? inMethod,
@@ -300,11 +319,11 @@ String? placeSummary({
   }
   if (a != null) {
     final an = name(a);
-    final text = '어르신 댁${an.isEmpty ? '' : ' $an'}';
-    return open ? text : '출근 $text';
+    if (open) return '어르신 댁${an.isEmpty ? '' : ' $an'}';
+    return '${an.isEmpty ? '' : '$an '}어르신 댁에서 출근';
   }
   final bn = name(b);
-  return '퇴근 어르신 댁${bn.isEmpty ? '' : ' $bn'}';
+  return '${bn.isEmpty ? '' : '$bn '}어르신 댁에서 퇴근';
 }
 
 // ── 인정 안 된 시도 묶기 ──

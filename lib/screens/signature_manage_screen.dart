@@ -11,6 +11,7 @@ import '../widgets/common/app_skeleton.dart';
 import '../widgets/common/app_snackbar.dart';
 import '../widgets/common/carev_app_bar.dart';
 import '../widgets/seed/seed_button.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 /// 결재 서명 관리 화면.
 /// 서명을 그려 등록해두면 결재 승인 시 결재란에 자동으로 날인된다.
@@ -118,15 +119,7 @@ class _SignatureManageScreenState extends State<SignatureManageScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              '등록된 서명',
-                              style: AppTypography.heading6.copyWith(
-                                color: AppSemanticColors.textPrimary,
-                              ),
-                            ),
-                          ),
+                          SeedSectionHeader(title: '등록된 서명'),
                           const SizedBox(height: AppSpacing.space3),
                           Container(
                             height: 130, // 스케일 밖 값 — 대응 토큰 없음, 유지
@@ -206,17 +199,9 @@ class _SignatureManageScreenState extends State<SignatureManageScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            _signatureUrl != null
+                        SeedSectionHeader(title: _signatureUrl != null
                                 ? '새 서명 등록 (기존 서명 대체)'
-                                : '서명 그리기',
-                            style: AppTypography.heading6.copyWith(
-                              color: AppSemanticColors.textPrimary,
-                            ),
-                          ),
-                        ),
+                                : '서명 그리기'),
                         const SizedBox(height: AppSpacing.space3),
                         SignaturePad(
                           controller: _padController,

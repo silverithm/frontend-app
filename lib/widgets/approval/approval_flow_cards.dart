@@ -5,6 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../common/app_card.dart';
+import '../seed/seed_section_header.dart';
 
 /// 공람으로 받은 문서 — 누가 보냈는지 한 줄. (읽음은 열면 서버가 알아서 기록한다)
 class CirculationNotice extends StatelessWidget {
@@ -66,15 +67,7 @@ class RelatedLinksCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              '관련 문서',
-              style: AppTypography.heading6.copyWith(
-                color: AppSemanticColors.textPrimary,
-              ),
-            ),
-          ),
+          SeedSectionHeader(title: '관련 문서'),
           const SizedBox(height: AppSpacing.space2),
           for (final l in links) _row(l),
         ],

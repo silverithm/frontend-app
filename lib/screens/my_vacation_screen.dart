@@ -531,12 +531,9 @@ class _MyVacationScreenState extends State<MyVacationScreen>
     Color color,
     IconData icon,
   ) {
-    return Row(
-      children: [
-        Icon(icon, color: color, size: AppSpacing.space6),
-        const SizedBox(width: AppSpacing.space2),
-        Expanded(child: SeedSectionHeader(title: '$title ($count)')),
-      ],
+    return SeedSectionHeader(
+      title: '$title ($count)',
+      leading: Icon(icon, color: color, size: 20),
     );
   }
 

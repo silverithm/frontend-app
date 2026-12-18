@@ -88,7 +88,7 @@ void main() {
       );
       expect(
         placeSummary(inMethod: 'QR', outMethod: 'HOME', outElderName: '이정자'),
-        '퇴근 어르신 댁 이정자',
+        '이정자 어르신 댁에서 퇴근',
       );
       expect(placeSummary(inMethod: 'QR', outMethod: 'QR'), isNull);
     });
@@ -185,15 +185,37 @@ void main() {
         todayKey: '2026-12-11',
       );
       expect(only.map((r) => r.name), ['b', 'c']);
+      // 휴무자(e)가 맨 위, 나머지는 원래 순서
       expect(
         filterRows(
           rows,
           AttendanceFilter.all,
           date: '2026-12-10',
           todayKey: '2026-12-11',
-        ),
-        rows,
+        ).map((r) => r.name),
+        ['e', 'a', 'b', 'c', 'd'],
       );
+    });
+
+    test('휴무자를 맨 위로 — 하루 쉰 사람 → 반차로 출근한 사람 → 나머지(2026-12-18)', () {
+      final list = [
+        _row('가', inT: '08:00'),
+        _row('나', inT: '13:00', vacation: '반차'),
+        _row('다'),
+        _row('라', vacation: '연차'),
+        _row('마', vacation: '연차'),
+      ];
+      expect(vacationFirst(list).map((r) => r.name), ['라', '마', '나', '가', '다']);
+      expect(
+        filterRows(
+          list,
+          AttendanceFilter.working,
+          date: '2026-12-11',
+          todayKey: '2026-12-11',
+        ).map((r) => r.name),
+        ['나', '가'],
+      );
+      expect(list.first.name, '가', reason: '원래 목록은 그대로');
     });
 
     test('0이면 퇴근 안 찍음 칩이 없다', () {
@@ -511,11 +533,7 @@ void main() {
 
     test('월 요약 — 서버 분이 없는 옛 응답도 구간에서 센다', () {
       final s = summarizeMonth([
-        MonthDay(
-          date: '2026-12-01',
-          inTime: '09:00',
-          outTime: '10:30',
-        ),
+        MonthDay(date: '2026-12-01', inTime: '09:00', outTime: '10:30'),
       ], todayKey: '2026-12-13');
       expect(s.minutes, 90);
     });

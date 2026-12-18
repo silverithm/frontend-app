@@ -6,6 +6,7 @@ import 'app_colors.dart';
 ///
 ///  - 흰 카드는 회색 바탕 위에서도 가장자리가 보이도록 1px 테두리([cardBorder])를 두른다.
 ///  - 카드 안에 줄이 여럿이면 줄 사이에 1px 선([AppRowDivider])을 긋는다.
+///  - 칸 제목 아래에는 틸 선([AppTitleRule])을 하나 긋는다.
 ///  - 한 종류가 죽 이어지는 목록(채팅 대화·직원)은 카드에 가두지 않고 화면 끝까지 채운다.
 class AppLines {
   AppLines._();
@@ -56,6 +57,20 @@ class AppRowDivider extends StatelessWidget {
         height: 1,
         child: ColoredBox(color: AppLines.rowColor),
       ),
+    );
+  }
+}
+
+/// 칸·구역 제목 아래 틸 선 — 제목과 내용을 가른다(2026-12-18). 줄 사이 회색 선과 달리 한 칸에 하나뿐이다.
+class AppTitleRule extends StatelessWidget {
+  const AppTitleRule({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: double.infinity,
+      height: 1,
+      child: ColoredBox(color: AppSemanticColors.sectionTitleRule),
     );
   }
 }

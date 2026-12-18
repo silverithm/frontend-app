@@ -20,6 +20,7 @@ import '../widgets/common/carev_app_bar.dart';
 import '../widgets/seed/seed_button.dart';
 import '../widgets/seed/seed_callout.dart';
 import 'hwp_editor_screen.dart';
+import '../widgets/seed/seed_section_header.dart';
 
 /// 결재 양식(템플릿) 미리보기 화면.
 ///
@@ -244,19 +245,7 @@ class _ApprovalTemplatePreviewScreenState
 
                     // 문서형 — 웹뷰 보기 모드로 양식 모양 그대로
                     if (t.isDoc && t.docHtml != null) ...[
-                      Text(
-                        '양식 미리보기',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.space1),
-                      Text(
-                        '문서형 양식(시험용)이에요. 칸은 다음 화면에서 채워요.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppSemanticColors.textTertiary,
-                        ),
-                      ),
+                      const SeedSectionHeader(title: '양식 미리보기', subtitle: '문서형 양식(시험용)이에요. 칸은 다음 화면에서 채워요.'),
                       const SizedBox(height: AppSpacing.space3),
                       AppCard(
                         padding: const EdgeInsets.all(AppSpacing.space2),
@@ -270,19 +259,7 @@ class _ApprovalTemplatePreviewScreenState
                     ],
 
                     if (hasFields) ...[
-                      Text(
-                        '양식 미리보기',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.space1),
-                      Text(
-                        '실제 문서의 항목 구성입니다. 값은 다음 화면에서 입력합니다.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppSemanticColors.textTertiary,
-                        ),
-                      ),
+                      const SeedSectionHeader(title: '양식 미리보기', subtitle: '실제 문서의 항목 구성입니다. 값은 다음 화면에서 입력합니다.'),
                       if (canPrintBlankForm(t)) ...[
                         const SizedBox(height: AppSpacing.space3),
                         // 종이에 손으로 채워 쓰는 빈 서식(체크리스트 등) — 웹과 같은 이름
@@ -304,12 +281,7 @@ class _ApprovalTemplatePreviewScreenState
                     ],
 
                     if (hasFile) ...[
-                      Text(
-                        '첨부 원본',
-                        style: AppTypography.heading6.copyWith(
-                          color: AppSemanticColors.textPrimary,
-                        ),
-                      ),
+                      const SeedSectionHeader(title: '첨부 원본'),
                       const SizedBox(height: AppSpacing.space3),
                       AppCard(
                         child: Column(

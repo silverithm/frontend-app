@@ -24,6 +24,9 @@ class AttendanceScanScreen extends StatefulWidget {
   State<AttendanceScanScreen> createState() => _AttendanceScanScreenState();
 }
 
+/// 결과 시트를 닫은 뒤 할 일
+enum _Next { recorded, close, rescan, checkOut, checkIn }
+
 class _AttendanceScanScreenState extends State<AttendanceScanScreen> {
   bool _busy = false;
 
@@ -45,6 +48,9 @@ class _AttendanceScanScreenState extends State<AttendanceScanScreen> {
     _handleUrl(url);
   }
 
+  /// 읽은 QR 한 번의 흐름. 다시 읽는 것은 사람이 '다시 시도'를 눌렀을 때뿐이다 —
+  /// 그 밖에는 화면을 닫고 `_busy`를 풀지 않는다. 닫히는 동안에도 카메라는 돌고 있어서,
+  /// 여기서 풀면 같은 QR을 한 번 더 읽어 퇴근 직후 출근이 또 찍혔다(2026-12-18).
   Future<void> _handleUrl(String url) async {
     setState(() {
       _busy = true;
@@ -53,58 +59,71 @@ class _AttendanceScanScreenState extends State<AttendanceScanScreen> {
     });
     final provider = context.read<AttendanceProvider>();
     var outcome = await provider.submitScan(url);
-    // 퇴근 확인을 거쳐 한 번 더 보낼 수 있어 반복문으로 푼다
     while (mounted) {
       setState(() => _checking = false);
       final next = await _showOutcome(provider, outcome);
-      if (next == null) break;
-      if (mounted) setState(() => _checking = true);
-      outcome = await provider.submitScan(next, mode: QrCheckMode.checkOut);
+      if (!mounted) return;
+      switch (next) {
+        case _Next.rescan:
+          setState(() => _busy = false);
+          return;
+        case _Next.recorded:
+          Navigator.of(context).pop(true);
+          return;
+        case _Next.close:
+          Navigator.of(context).pop(false);
+          return;
+        case _Next.checkOut:
+        case _Next.checkIn:
+          setState(() => _checking = true);
+          outcome = await provider.submitScan(
+            url,
+            mode: next == _Next.checkOut
+                ? QrCheckMode.checkOut
+                : QrCheckMode.checkIn,
+          );
+      }
     }
-    if (mounted) setState(() => _busy = false);
   }
 
-  /// 결과를 시트로 보이고, 퇴근 확인을 받았으면 다시 보낼 QR 주소를 돌려준다(끝이면 null).
-  Future<String?> _showOutcome(
+  /// 결과를 시트로 보이고, 누른 단추에 따라 다음에 할 일을 돌려준다.
+  Future<_Next> _showOutcome(
     AttendanceProvider provider,
     AttendanceScanOutcome outcome,
   ) async {
     switch (outcome) {
       case AttendanceScanLocationFailed(:final failure):
-        // '다시 시도'는 시트만 닫는다 — QR이 아직 화면에 있으니 다시 읽으면 된다
-        await LocationPermissionSheet.show(
+        final retry = await LocationPermissionSheet.show(
           context,
           failure: failure,
           onOpenSettings: () => provider.location.openSettings(),
         );
-        return null;
+        return retry == true ? _Next.rescan : _Next.close;
       case AttendanceScanNetworkFailed(:final message):
-        await AttendanceResultSheet.show(
+        final retry = await AttendanceResultSheet.show(
           context,
           AttendanceResultView(
             title: '연결하지 못했어요',
             message: message,
             tone: AttendanceTone.error,
+            primaryLabel: '다시 시도',
+            canRetry: true,
           ),
         );
-        return null;
-      case AttendanceScanResponded(:final result, :final qrUrl):
+        return retry == true ? _Next.rescan : _Next.close;
+      case AttendanceScanResponded(:final result):
         final view = attendanceResultView(result);
-        final primary = await AttendanceResultSheet.show(context, view);
-        if (!mounted) return null;
-        if (view.askCheckOut) {
-          if (primary == true) {
-            return qrUrl;
-          }
-          return null;
+        final choice = await AttendanceResultSheet.showChoice(context, view);
+        if (result.code == QrCheckCode.checkIn ||
+            result.code == QrCheckCode.checkOut) {
+          return _Next.recorded;
         }
-        final recorded =
-            result.code == QrCheckCode.checkIn ||
-            result.code == QrCheckCode.checkOut;
-        if (recorded) {
-          Navigator.of(context).pop(true);
+        if (choice == AttendanceSheetChoice.again) return _Next.checkIn;
+        if (choice == AttendanceSheetChoice.primary) {
+          if (view.askCheckOut) return _Next.checkOut;
+          if (view.canRetry) return _Next.rescan;
         }
-        return null;
+        return _Next.close;
     }
   }
 

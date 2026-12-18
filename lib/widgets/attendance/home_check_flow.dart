@@ -11,7 +11,7 @@ import '../../utils/attendance_qr.dart';
 import 'attendance_result_sheet.dart';
 import 'home_check_sheets.dart';
 
-/// 어르신 댁 출퇴근 한 번의 흐름 — 위치 확인 중 → 결과 시트(→ 퇴근 확인·다시 누르기·댁 등록).
+/// 어르신 댁 출퇴근 한 번의 흐름 — 위치 확인 중 → 결과 시트(→ 퇴근 확인·다시 시도·댁 등록).
 class HomeCheckFlow {
   const HomeCheckFlow._();
 
@@ -19,7 +19,7 @@ class HomeCheckFlow {
   static Future<void> run(BuildContext context, {VoidCallback? onScan}) async {
     final provider = context.read<AttendanceProvider>();
     var mode = QrCheckMode.auto;
-    // 퇴근 확인·다시 누르기·등록 뒤 다시 찍기가 이어질 수 있어 반복문으로 푼다
+    // 퇴근 확인·다시 시도·등록 뒤 다시 찍기가 이어질 수 있어 반복문으로 푼다
     while (true) {
       if (!context.mounted) return;
       final outcome = await _check(context, provider, mode);
@@ -61,15 +61,17 @@ class HomeCheckFlow {
         );
         return retry == true ? QrCheckMode.auto : null;
       case HomeCheckNetworkFailed(:final message):
-        await AttendanceResultSheet.show(
+        final retry = await AttendanceResultSheet.show(
           context,
           AttendanceResultView(
             title: '연결하지 못했어요',
             message: message,
             tone: AttendanceTone.error,
+            primaryLabel: '다시 시도',
+            canRetry: true,
           ),
         );
-        return null;
+        return retry == true ? QrCheckMode.auto : null;
       case HomeCheckResponded(:final result, :final fix):
         final view = homeCheckResultView(result, hasMyPoint: fix != null);
         final choice = await AttendanceResultSheet.showChoice(context, view);
@@ -80,6 +82,7 @@ class HomeCheckFlow {
           if (!context.mounted) return null;
           return _show(context, provider, outcome, onScan);
         }
+        if (choice == AttendanceSheetChoice.again) return QrCheckMode.checkIn;
         if (choice == AttendanceSheetChoice.extra) {
           final registered = await register(context, provider);
           return registered ? QrCheckMode.auto : null;
