@@ -126,6 +126,73 @@ class _PillButton extends StatelessWidget {
   }
 }
 
+/// 정렬 고르기 — "정렬 휴무자 먼저 ▾". 고른 값은 화면이 기기에 기억한다
+class AttendanceSortPicker extends StatelessWidget {
+  const AttendanceSortPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final AttendanceSort value;
+  final ValueChanged<AttendanceSort> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.space4,
+        0,
+        AppSpacing.space4,
+        AppSpacing.space1,
+      ),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: PopupMenuButton<AttendanceSort>(
+          tooltip: '정렬 고르기',
+          initialValue: value,
+          onSelected: onChanged,
+          itemBuilder: (_) => [
+            for (final s in AttendanceSort.values)
+              PopupMenuItem(value: s, child: Text(sortLabel(s))),
+          ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Semantics(
+              button: true,
+              label: '정렬 ${sortLabel(value)}. 눌러서 바꾸기',
+              excludeSemantics: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '정렬',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppSemanticColors.textTertiary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.space1_5),
+                  Text(
+                    sortLabel(value),
+                    style: AppTypography.labelLarge.copyWith(
+                      color: AppSemanticColors.textPrimary,
+                    ),
+                  ),
+                  const Icon(
+                    Icons.arrow_drop_down_rounded,
+                    size: 22,
+                    color: AppSemanticColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 걸러 보기 칩 줄(가로 스크롤)
 class AttendanceFilterChips extends StatelessWidget {
   const AttendanceFilterChips({
@@ -270,6 +337,16 @@ class AttendancePersonRow extends StatelessWidget {
             ),
         ];
 
+  /// "근무 8시간 13분 · 휴게 1시간 뺌" — 휴게 자동 빼기를 켠 기관에서 뺀 줄만
+  String? get _breakNote {
+    final b = row.breakMinutes;
+    if (b == null || b <= 0) return null;
+    final worked = formatWorked(workedOr(row.workedMinutes, _periods));
+    return worked.isEmpty
+        ? '휴게 ${formatWorked(b)} 뺌'
+        : '근무 $worked · 휴게 ${formatWorked(b)} 뺌';
+  }
+
   ({String word, String? time, String? sub, Color color, bool subError})
   _texts() {
     final periods = _periods;
@@ -345,6 +422,8 @@ class AttendancePersonRow extends StatelessWidget {
       t.word,
       if (t.time != null) t.time!,
       if (t.sub != null) t.sub!,
+      if (_breakNote != null) _breakNote!,
+      if (row.closed) '마감',
     ].join(', ');
     return AppPressable(
       onTap: onTap,
@@ -352,109 +431,134 @@ class AttendancePersonRow extends StatelessWidget {
       pressedScale: 1,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
-        child: Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpacing.space4,
-            right: AppSpacing.space2,
-            top: AppSpacing.space2,
-            bottom: AppSpacing.space2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: row.closed
+                ? AppSemanticColors.statusSuccessBackground
+                : null,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            row.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodyLarge.copyWith(
-                              color: AppSemanticColors.textPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (row.admin) ...[
-                          const SizedBox(width: AppSpacing.space1_5),
-                          const AppTag(label: '관리자'),
-                        ],
-                      ],
-                    ),
-                    if (sub.isNotEmpty)
-                      Text(
-                        sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppSemanticColors.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.space2),
-              Expanded(
-                flex: 6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text.rich(
-                      TextSpan(
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.space4,
+              right: AppSpacing.space2,
+              top: AppSpacing.space2,
+              bottom: AppSpacing.space2,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          TextSpan(
-                            text: t.word,
-                            style: TextStyle(
-                              color: t.color,
-                              fontWeight: FontWeight.w700,
+                          if (row.closed) ...[
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 16,
+                              color: AppSemanticColors.statusSuccessIcon,
                             ),
-                          ),
-                          if (t.time != null)
-                            TextSpan(
-                              text: ' ${t.time}',
-                              style: const TextStyle(
+                            const SizedBox(width: AppSpacing.space1),
+                          ],
+                          Flexible(
+                            child: Text(
+                              row.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodyLarge.copyWith(
                                 color: AppSemanticColors.textPrimary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
+                          ),
+                          if (row.admin) ...[
+                            const SizedBox(width: AppSpacing.space1_5),
+                            const AppTag(label: '관리자'),
+                          ],
                         ],
                       ),
-                      textAlign: TextAlign.end,
-                      style: AppTypography.bodyMedium.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (t.sub != null)
-                      Text(
-                        t.sub!,
+                      if (sub.isNotEmpty)
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppSemanticColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.space2),
+                Expanded(
+                  flex: 6,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: t.word,
+                              style: TextStyle(
+                                color: t.color,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (t.time != null)
+                              TextSpan(
+                                text: ' ${t.time}',
+                                style: const TextStyle(
+                                  color: AppSemanticColors.textPrimary,
+                                ),
+                              ),
+                          ],
+                        ),
                         textAlign: TextAlign.end,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: t.subError
-                              ? AppSemanticColors.statusErrorText
-                              : AppSemanticColors.textSecondary,
+                        style: AppTypography.bodyMedium.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                  ],
+                      if (t.sub != null)
+                        Text(
+                          t.sub!,
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: t.subError
+                                ? AppSemanticColors.statusErrorText
+                                : AppSemanticColors.textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      if (_breakNote != null)
+                        Text(
+                          _breakNote!,
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppSemanticColors.textTertiary,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (onFix != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.space2),
-                  child: AttendanceFixChip(onPressed: onFix!),
-                )
-              else
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 22,
-                  color: AppSemanticColors.textDisabled,
-                ),
-            ],
+                if (onFix != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.space2),
+                    child: AttendanceFixChip(onPressed: onFix!),
+                  )
+                else
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 22,
+                    color: AppSemanticColors.textDisabled,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

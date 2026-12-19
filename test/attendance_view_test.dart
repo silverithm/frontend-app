@@ -218,6 +218,62 @@ void main() {
       expect(list.first.name, '가', reason: '원래 목록은 그대로');
     });
 
+    test('정렬 고르기 — 이름순·출근 시각순, 모르는 값은 휴무자 먼저(2026-12-19)', () {
+      final list = [
+        _row('최', inT: '09:10'),
+        _row('가', vacation: '연차'),
+        _row('박', inT: '08:30'),
+        _row('이'),
+      ];
+      expect(sortRows(list, AttendanceSort.name).map((r) => r.name), [
+        '가',
+        '박',
+        '이',
+        '최',
+      ]);
+      expect(
+        sortRows(list, AttendanceSort.time).map((r) => r.name),
+        ['박', '최', '가', '이'],
+        reason: '출근 없는 사람은 맨 아래, 그 안은 이름순',
+      );
+      expect(sortRows(list, AttendanceSort.vacation).map((r) => r.name), [
+        '가',
+        '최',
+        '박',
+        '이',
+      ]);
+      expect(parseSort('name'), AttendanceSort.name);
+      expect(parseSort('time'), AttendanceSort.time);
+      expect(parseSort('엉뚱'), AttendanceSort.vacation);
+      expect(parseSort(null), AttendanceSort.vacation);
+      expect(
+        filterRows(
+          list,
+          AttendanceFilter.all,
+          date: '2026-12-11',
+          todayKey: '2026-12-11',
+          sort: AttendanceSort.name,
+        ).map((r) => r.name),
+        ['가', '박', '이', '최'],
+      );
+    });
+
+    test('서버가 준 휴게·마감을 읽는다', () {
+      final r = AttendanceRow.fromJson({
+        'name': '김',
+        'workedMinutes': 493,
+        'breakMinutes': 60,
+        'closed': true,
+        'closedBy': '원장',
+      });
+      expect(r.breakMinutes, 60);
+      expect(r.closed, isTrue);
+      expect(r.closedBy, '원장');
+      final old = AttendanceRow.fromJson({'name': '박'});
+      expect(old.breakMinutes, isNull);
+      expect(old.closed, isFalse);
+    });
+
     test('0이면 퇴근 안 찍음 칩이 없다', () {
       final c = countRows(
         [_row('a', inT: '8:00', outT: '9:00')],
