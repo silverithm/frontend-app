@@ -237,6 +237,7 @@ List<AttendanceRow> filterRows(
   AttendanceFilter filter, {
   required String date,
   required String todayKey,
+  AttendanceSort sort = AttendanceSort.vacation,
 }) {
   final picked = filter == AttendanceFilter.all
       ? rows
@@ -248,7 +249,47 @@ List<AttendanceRow> filterRows(
             ))
               r,
         ];
-  return vacationFirst(picked);
+  return sortRows(picked, sort);
+}
+
+/// 줄 정렬 — 휴무자 먼저(기본) · 이름순 · 출근 시각순. 웹 attendanceView.ts `sortRows`와 같은 규칙.
+enum AttendanceSort { vacation, name, time }
+
+/// 고른 정렬을 기기에 기억하는 열쇠
+const attendanceSortKey = 'attend_day_sort';
+
+String sortLabel(AttendanceSort s) => switch (s) {
+  AttendanceSort.vacation => '휴무자 먼저',
+  AttendanceSort.name => '이름순',
+  AttendanceSort.time => '출근 시각순',
+};
+
+/// 기억해 둔 값 → 정렬 (모르는 값은 기본 '휴무자 먼저')
+AttendanceSort parseSort(String? v) => switch (v) {
+  'name' => AttendanceSort.name,
+  'time' => AttendanceSort.time,
+  _ => AttendanceSort.vacation,
+};
+
+List<AttendanceRow> sortRows(List<AttendanceRow> rows, AttendanceSort sort) {
+  switch (sort) {
+    case AttendanceSort.vacation:
+      return vacationFirst(rows);
+    case AttendanceSort.name:
+      return [...rows]..sort((a, b) => a.name.compareTo(b.name));
+    case AttendanceSort.time:
+      String? firstIn(AttendanceRow r) =>
+          r.periods.isNotEmpty ? r.periods.first.inTime : r.checkInTime;
+      return [...rows]..sort((a, b) {
+        final ta = firstIn(a);
+        final tb = firstIn(b);
+        if (ta == null && tb == null) return a.name.compareTo(b.name);
+        if (ta == null) return 1;
+        if (tb == null) return -1;
+        final k = ta.compareTo(tb);
+        return k != 0 ? k : a.name.compareTo(b.name);
+      });
+  }
 }
 
 /// 휴무자를 맨 위로 — 2026-12-18 숲속 원장 "출퇴근 볼 때 휴무자들 위로". 하루 쉰 사람(출근 없음) →

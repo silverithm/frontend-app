@@ -177,6 +177,7 @@ class AttendanceDay {
     this.checkOutElderName,
     this.periods = const [],
     this.workedMinutes,
+    this.breakMinutes,
   });
 
   /// "YYYY-MM-DD"
@@ -198,7 +199,12 @@ class AttendanceDay {
 
   /// 하루 구간들(시간순) — 옛 서버는 빈 목록
   final List<AttendancePeriod> periods;
+
+  /// 휴게 자동 빼기를 켠 기관이면 휴게를 뺀 값(서버가 계산)
   final int? workedMinutes;
+
+  /// 자동으로 뺀 휴게(분) — 안 뺐으면 null
+  final int? breakMinutes;
 
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
@@ -221,6 +227,7 @@ class AttendanceDay {
       checkOutElderName: _str(json['checkOutElderName']),
       periods: AttendancePeriod.listFrom(json['periods']),
       workedMinutes: _int(json['workedMinutes']),
+      breakMinutes: _int(json['breakMinutes']),
     );
   }
 }
@@ -358,6 +365,9 @@ class AttendanceRow {
     this.checkOutElderName,
     this.periods = const [],
     this.workedMinutes,
+    this.breakMinutes,
+    this.closed = false,
+    this.closedBy,
   });
 
   final String memberId;
@@ -388,6 +398,13 @@ class AttendanceRow {
   /// 하루 구간들(시간순) — 옛 서버는 빈 목록
   final List<AttendancePeriod> periods;
   final int? workedMinutes;
+
+  /// 자동으로 뺀 휴게(분) — 안 뺐으면 null
+  final int? breakMinutes;
+
+  /// 웹에서 관리자가 '마감' 체크한 줄(케어포 입력을 끝냄) — 앱에서는 보기만
+  final bool closed;
+  final String? closedBy;
 
   bool get hasCheckedIn => checkInTime != null;
   bool get hasCheckedOut => checkOutTime != null;
@@ -422,6 +439,9 @@ class AttendanceRow {
       checkOutElderName: _str(json['checkOutElderName']),
       periods: AttendancePeriod.listFrom(json['periods']),
       workedMinutes: _int(json['workedMinutes']),
+      breakMinutes: _int(json['breakMinutes']),
+      closed: json['closed'] == true,
+      closedBy: _str(json['closedBy']),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/attendance.dart';
 import '../services/api_service.dart';
@@ -42,6 +43,7 @@ class _AdminAttendanceTodayScreenState
   bool _loading = true;
   bool _failed = false;
   AttendanceFilter _filter = AttendanceFilter.all;
+  AttendanceSort _sort = AttendanceSort.vacation;
 
   bool get _isToday => _date == _todayKey;
   bool get _isPast => _date.compareTo(_todayKey) < 0;
@@ -50,6 +52,28 @@ class _AdminAttendanceTodayScreenState
   void initState() {
     super.initState();
     _load();
+    _loadSort();
+  }
+
+  /// 고른 정렬은 이 기기에 기억한다
+  Future<void> _loadSort() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = parseSort(prefs.getString(attendanceSortKey));
+      if (mounted && saved != _sort) setState(() => _sort = saved);
+    } catch (e) {
+      debugPrint('[Attendance] 정렬 기억 읽기 실패: $e');
+    }
+  }
+
+  Future<void> _setSort(AttendanceSort s) async {
+    setState(() => _sort = s);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(attendanceSortKey, s.name);
+    } catch (e) {
+      debugPrint('[Attendance] 정렬 기억 저장 실패: $e');
+    }
   }
 
   Future<void> _load({bool keepData = false}) async {
@@ -199,7 +223,13 @@ class _AdminAttendanceTodayScreenState
     // 보이던 칸이 사라졌으면(고친 뒤 '퇴근 안 찍음'이 0이 되면) 전체로
     final filters = visibleFilters(counts, isPast: _isPast);
     final filter = filters.contains(_filter) ? _filter : AttendanceFilter.all;
-    final rows = filterRows(d.rows, filter, date: _date, todayKey: _todayKey);
+    final rows = filterRows(
+      d.rows,
+      filter,
+      date: _date,
+      todayKey: _todayKey,
+      sort: _sort,
+    );
     final groups = groupRejected(d.rejected, d.rows);
     return Column(
       children: [
@@ -209,6 +239,7 @@ class _AdminAttendanceTodayScreenState
           isPast: _isPast,
           onSelect: (f) => setState(() => _filter = f),
         ),
+        AttendanceSortPicker(value: _sort, onChanged: _setSort),
         Expanded(
           child: AppRefreshIndicator(
             onRefresh: () => _load(keepData: true),
