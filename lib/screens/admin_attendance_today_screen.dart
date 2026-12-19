@@ -16,6 +16,7 @@ import '../widgets/common/app_refresh.dart';
 import '../widgets/common/carev_app_bar.dart';
 import '../widgets/seed/seed_button.dart';
 import 'admin_attendance_person_screen.dart';
+import 'admin_attendance_scans_screen.dart';
 
 /// 관리자 "출퇴근 현황" — 날짜를 넘겨 가며 보고, 걸러 보고, 시간을 고친다.
 class AdminAttendanceTodayScreen extends StatefulWidget {
@@ -175,7 +176,23 @@ class _AdminAttendanceTodayScreenState
     final data = _data;
     return Scaffold(
       backgroundColor: AppSemanticColors.backgroundCanvas,
-      appBar: const CareVAppBar(title: '출퇴근 현황'),
+      appBar: CareVAppBar(
+        title: '출퇴근 현황',
+        actions: [
+          IconButton(
+            tooltip: '찍은 위치 지도',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AdminAttendanceScansScreen(
+                  date: _date,
+                  apiService: widget.apiService,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           const SizedBox(height: AppSpacing.space2),
