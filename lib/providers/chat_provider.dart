@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:stomp_dart_client/stomp_dart_client.dart';
@@ -1530,8 +1531,8 @@ class ChatProvider with ChangeNotifier {
 
   /// REST로 보낸다(같은 식별자). 성공하면 말풍선을 서버 메시지로 바꾸고, 실패하면 '실패'로 남긴다.
   Future<bool> _sendViaRest(OutboxEntry entry) async {
+    final Map<String, dynamic> response;
     try {
-      final Map<String, dynamic> response;
       if (entry.isFile) {
         response = await ApiService().uploadChatFile(
           roomId: entry.roomId,
@@ -1556,16 +1557,6 @@ class ChatProvider with ChangeNotifier {
           taskDueDate: entry.taskDueDate,
         );
       }
-
-      final messageData = response['message'] ?? response;
-      final newMessage = ChatMessage.fromJson(
-        messageData as Map<String, dynamic>,
-      );
-      _uploadProgress.remove(entry.localId);
-      _cancelAckTimer(entry.localId);
-      _outbox.acknowledge(entry.localId);
-      _replacePendingMessage(entry.localId, newMessage);
-      return true;
     } catch (e) {
       print('[ChatProvider] 전송 실패(REST): ${entry.clientMessageId} $e');
       _uploadProgress.remove(entry.localId);
@@ -1576,6 +1567,37 @@ class ChatProvider with ChangeNotifier {
           ? '파일 전송에 실패했습니다: ${e.toString()}'
           : '메시지 전송에 실패했습니다: ${e.toString()}');
       return false;
+    }
+
+    // 여기까지 오면 서버가 저장을 끝냈다(2xx). 이 뒤의 일은 '전송 실패'가 될 수 없다 —
+    // 응답을 읽다 걸려도 메시지는 이미 서버에 있다. 실패로 띄우면 '보내졌는데 실패했다'가 된다.
+    _uploadProgress.remove(entry.localId);
+    _cancelAckTimer(entry.localId);
+    _outbox.acknowledge(entry.localId);
+    try {
+      final saved = parseSavedMessage(response);
+      if (saved != null) {
+        _replacePendingMessage(entry.localId, saved);
+      } else {
+        print('[ChatProvider] 서버 응답을 읽지 못했지만 저장은 끝났다 — 소켓 에코·새로고침으로 채운다: ${entry.clientMessageId}');
+        _updatePendingMessageStatus(entry.localId, MessageSendingStatus.sent);
+      }
+    } catch (e) {
+      print('[ChatProvider] 전송은 끝났으나 화면 반영 중 오류(무시): ${entry.clientMessageId} $e');
+    }
+    return true;
+  }
+
+  /// 전송 응답(`{message: {...}}` 또는 메시지 본문 자체)에서 저장된 메시지를 꺼낸다.
+  /// 읽지 못하면 null — 호출부는 이것을 '실패'로 다루지 않는다(서버는 이미 저장했다).
+  @visibleForTesting
+  static ChatMessage? parseSavedMessage(Map<String, dynamic> response) {
+    try {
+      final data = response['message'] ?? response;
+      if (data is! Map<String, dynamic>) return null;
+      return ChatMessage.fromJson(data);
+    } catch (_) {
+      return null;
     }
   }
 
