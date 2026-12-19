@@ -100,6 +100,12 @@ class CarevMapReady extends CarevMapMessage {
   const CarevMapReady();
 }
 
+/// 출퇴근 핀을 눌렀다(웹 → 앱) — id는 핀(묶음) id
+class CarevMapScanSelect extends CarevMapMessage {
+  const CarevMapScanSelect(this.id);
+  final String id;
+}
+
 class CarevMapSelect extends CarevMapMessage {
   const CarevMapSelect(this.id);
   final int id;
@@ -110,6 +116,10 @@ CarevMapMessage? parseCarevMapMessage(String raw) {
     final d = jsonDecode(raw);
     if (d is! Map) return null;
     if (d['type'] == 'ready') return const CarevMapReady();
+    if (d['type'] == 'scanSelect') {
+      final id = d['id'];
+      if (id is String && id.isNotEmpty) return CarevMapScanSelect(id);
+    }
     if (d['type'] == 'select') {
       final id = d['id'];
       if (id is num) return CarevMapSelect(id.toInt());

@@ -17,11 +17,19 @@ import '../seed/seed_button.dart';
 /// 페이지가 준비되기 전에 받은 내용은 마지막 것 하나만 쌓아 두었다가 'ready'(또는 로딩 끝)에 보낸다.
 /// 페이지를 못 열면 '지도를 열지 못했어요' + 다시 시도.
 class CarevMapView extends StatefulWidget {
-  const CarevMapView({super.key, required this.payload, this.onSelect});
+  const CarevMapView({
+    super.key,
+    required this.payload,
+    this.onSelect,
+    this.onScanSelect,
+  });
 
   /// 지도에 보일 내용 — null이면 아직 데이터가 없는 것(지도는 열되 점은 없다)
   final Map<String, dynamic>? payload;
   final ValueChanged<int>? onSelect;
+
+  /// 출퇴근 핀을 눌렀을 때(핀 id)
+  final ValueChanged<String>? onScanSelect;
 
   /// 시험용 — 설정하면 WebView 대신 이 위젯을 그린다(시험 환경에는 WebView가 없다)
   @visibleForTesting
@@ -119,6 +127,8 @@ class _CarevMapViewState extends State<CarevMapView> {
         _push(force: true);
       case CarevMapSelect(:final id):
         widget.onSelect?.call(id);
+      case CarevMapScanSelect(:final id):
+        widget.onScanSelect?.call(id);
       case null:
         break;
     }

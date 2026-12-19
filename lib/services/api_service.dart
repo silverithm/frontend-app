@@ -2821,6 +2821,16 @@ class ApiService {
     });
   }
 
+  /// 관리자 — 그날 찍은 위치·시각·결과(지도용). 위치 정보라 직원 계정은 403.
+  Future<Map<String, dynamic>> getAttendanceScans(String date) async {
+    return await _makeAuthenticatedRequest(() async {
+      final uri = Uri.parse(
+        '$_baseUrl/v1/attendance/scans',
+      ).replace(queryParameters: {'date': date});
+      return await http.get(uri, headers: await _getHeaders());
+    });
+  }
+
   /// 관리자 — 한 달 출퇴근(사람별). month는 "YYYY-MM"
   Future<Map<String, dynamic>> getAttendanceMonthly(String month) async {
     return await _makeAuthenticatedRequest(() async {
