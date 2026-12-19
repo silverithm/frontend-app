@@ -58,6 +58,9 @@ class _DispatchBoardViewState extends State<DispatchBoardView> {
 
   bool _isCapturing = false;
 
+  /// 차량이 많을 때 한 대만 보는 거르기(노선 id). null이면 전체.
+  String? _vehicleFilter;
+
   /// 회원관리에 등록된 어르신 (미배정 계산용) — 배차 설정 화면과 같은 API를 쓴다.
   final ApiService _apiService = ApiService();
   List<_ElderRef> _companyElders = [];
@@ -88,6 +91,12 @@ class _DispatchBoardViewState extends State<DispatchBoardView> {
       debugPrint('[배차표] 어르신 목록 조회 실패: $e');
     }
   }
+
+  /// 어르신 id → 집 주소(차량표 '주소/메모' 칸용)
+  Map<int, String> get _addressById => {
+    for (final e in _companyElders)
+      if (e.id != null && e.address != null) e.id!: e.address!,
+  };
 
   /// 지금 보는 방향(등원/하원) 노선 어디에도 없는 어르신
   List<_ElderRef> _unassignedElders(DispatchProvider provider) {
@@ -479,24 +488,80 @@ class _DispatchBoardViewState extends State<DispatchBoardView> {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenGutter,
-        AppSpacing.space1,
-        AppSpacing.screenGutter,
-        AppSpacing.space6,
+    // 차량이 4대 이상이면 한 대만 골라 볼 수 있게 칩 줄을 둔다(스크롤 줄이기).
+    final showFilter = dispatches.length > 3;
+    final active = dispatches.any((d) => d.routeId == _vehicleFilter)
+        ? _vehicleFilter
+        : null;
+    final visible = active == null
+        ? dispatches
+        : dispatches.where((d) => d.routeId == active).toList();
+    final addresses = _addressById;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showFilter) _buildVehicleFilter(dispatches, active),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenGutter,
+              AppSpacing.space1,
+              AppSpacing.screenGutter,
+              AppSpacing.space6,
+            ),
+            itemCount: visible.length,
+            itemBuilder: (_, index) {
+              final dispatch = visible[index];
+              return _RouteBlock(
+                dispatch: dispatch,
+                routeSeniors: _routeSeniorsOf(provider, dispatch.routeId),
+                provider: provider,
+                dateStr: formatDate(_date),
+                addressById: addresses,
+                onSeniorTap: (senior) => _openElderSheet(senior, _routeType),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVehicleFilter(List<RouteDispatch> dispatches, String? active) {
+    String label(RouteDispatch d) {
+      final v = d.driver?.vehicleName.trim() ?? '';
+      return v.isNotEmpty ? v : d.routeName;
+    }
+
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenGutter,
+          vertical: AppSpacing.space1,
+        ),
+        children: [
+          SeedChip(
+            label: '전체',
+            selected: active == null,
+            size: SeedChipSize.small,
+            onCanvas: true,
+            onTap: () => setState(() => _vehicleFilter = null),
+          ),
+          for (final d in dispatches) ...[
+            const SizedBox(width: AppSpacing.space2),
+            SeedChip(
+              label: label(d),
+              selected: active == d.routeId,
+              size: SeedChipSize.small,
+              onCanvas: true,
+              onTap: () => setState(() => _vehicleFilter = d.routeId),
+            ),
+          ],
+        ],
       ),
-      itemCount: dispatches.length,
-      itemBuilder: (_, index) {
-        final dispatch = dispatches[index];
-        return _RouteBlock(
-          dispatch: dispatch,
-          routeSeniors: _routeSeniorsOf(provider, dispatch.routeId),
-          provider: provider,
-          dateStr: formatDate(_date),
-          onSeniorTap: (senior) => _openElderSheet(senior, _routeType),
-        );
-      },
     );
   }
 
@@ -586,7 +651,10 @@ class _DispatchBoardViewState extends State<DispatchBoardView> {
             children: [
               _DirectionToggle(
                 value: _routeType,
-                onChanged: (value) => setState(() => _routeType = value),
+                onChanged: (value) => setState(() {
+                  _routeType = value;
+                  _vehicleFilter = null;
+                }),
               ),
               const Spacer(),
               if (hasOverrides)
@@ -647,14 +715,18 @@ class _DispatchBoardViewState extends State<DispatchBoardView> {
 class _ElderRef {
   final int? id;
   final String name;
+  final String? address;
 
-  const _ElderRef({this.id, required this.name});
+  const _ElderRef({this.id, required this.name, this.address});
 
   factory _ElderRef.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
     return _ElderRef(
       id: rawId is int ? rawId : int.tryParse(rawId?.toString() ?? ''),
       name: json['name']?.toString() ?? '',
+      address: (json['homeAddressName']?.toString().trim().isNotEmpty ?? false)
+          ? json['homeAddressName'].toString().trim()
+          : null,
     );
   }
 }
@@ -791,6 +863,7 @@ class _RouteBlock extends StatelessWidget {
   final List<Senior> routeSeniors;
   final DispatchProvider provider;
   final String dateStr;
+  final Map<int, String> addressById;
   final ValueChanged<Senior>? onSeniorTap;
 
   const _RouteBlock({
@@ -798,6 +871,7 @@ class _RouteBlock extends StatelessWidget {
     required this.routeSeniors,
     required this.provider,
     required this.dateStr,
+    this.addressById = const {},
     this.onSeniorTap,
   });
 
@@ -936,13 +1010,20 @@ class _RouteBlock extends StatelessWidget {
           ),
         );
       }
-      for (final senior in group.seniors) {
+      widgets.add(const _TableHeader());
+      for (var i = 0; i < group.seniors.length; i++) {
+        final senior = group.seniors[i];
         widgets.add(
           _ElderRow(
             senior: senior,
             provider: provider,
             dateStr: dateStr,
             routeType: dispatch.routeType,
+            orderNumber: i + 1,
+            address: senior.elderlyId == null
+                ? null
+                : addressById[senior.elderlyId],
+            zebra: i.isOdd,
             onTap: onSeniorTap,
           ),
         );
@@ -951,6 +1032,37 @@ class _RouteBlock extends StatelessWidget {
     return widgets;
   }
 }
+
+/// 표 머리줄 — 순서 · 어르신 · 주소/메모
+class _TableHeader extends StatelessWidget {
+  const _TableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTypography.labelMedium.copyWith(
+      color: AppSemanticColors.textTertiary,
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space1_5),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppSemanticColors.borderDefault),
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: _kOrderColWidth,
+            child: Text('순서', style: style),
+          ),
+          Expanded(child: Text('어르신 · 주소/메모', style: style)),
+        ],
+      ),
+    );
+  }
+}
+
+const double _kOrderColWidth = 44;
 
 class _StatusBadge extends StatelessWidget {
   final DispatchStatusStyle style;
@@ -1042,6 +1154,9 @@ class _ElderRow extends StatelessWidget {
   final DispatchProvider provider;
   final String dateStr;
   final String routeType;
+  final int orderNumber;
+  final String? address;
+  final bool zebra;
   final ValueChanged<Senior>? onTap;
 
   const _ElderRow({
@@ -1049,16 +1164,53 @@ class _ElderRow extends StatelessWidget {
     required this.provider,
     required this.dateStr,
     required this.routeType,
+    required this.orderNumber,
+    this.address,
+    this.zebra = false,
     this.onTap,
   });
+
+  /// 줄 하나의 바탕 — 짝수 줄은 카드색, 홀수 줄은 옅은 회색(얼룩말) + 아래 가는 선
+  Widget _frame({required Widget child, VoidCallback? onTap}) {
+    return Material(
+      color: zebra ? AppSemanticColors.fillDefault : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.space1_5),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: AppSemanticColors.borderSubtle),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _orderCell() {
+    return SizedBox(
+      width: _kOrderColWidth,
+      child: Text(
+        '$orderNumber',
+        style: AppTypography.titleSmall.copyWith(
+          color: AppSemanticColors.textLink,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     if (senior.elderlyId == null) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      return _frame(
         child: Row(
           children: [
+            _orderCell(),
             Expanded(
               child: Text(
                 senior.name,
@@ -1094,39 +1246,49 @@ class _ElderRow extends StatelessWidget {
       pill = _StatusPill(label: personalLabel);
     }
 
+    // 둘째 줄 — 그날 사유(결석 메모)가 있으면 그것, 없으면 집 주소
+    final note = state.note?.trim() ?? '';
+    final sub = note.isNotEmpty ? note : (address ?? '');
     final interactive = onTap != null;
 
-    // 어르신 한 줄 — 글자 14, 누를 자리 48 이상(B안)
-    return InkWell(
+    return _frame(
       onTap: interactive ? () => onTap!(senior) : null,
-      borderRadius: BorderRadius.circular(AppBorderRadius.control),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                senior.name,
-                style: AppTypography.bodyMedium.copyWith(
-                  color: AppSemanticColors.textPrimary,
-                  decoration: state.isAbsent
-                      ? TextDecoration.lineThrough
-                      : null,
+      child: Row(
+        children: [
+          _orderCell(),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  senior.name,
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: AppSemanticColors.textPrimary,
+                    decoration: state.isAbsent
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
                 ),
-              ),
+                if (sub.isNotEmpty)
+                  Text(
+                    sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppSemanticColors.textTertiary,
+                    ),
+                  ),
+              ],
             ),
-            if (pill != null) ...[
-              pill,
-              const SizedBox(width: AppSpacing.space1),
-            ],
-            if (interactive)
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 22,
-                color: AppSemanticColors.iconSubtle,
-              ),
-          ],
-        ),
+          ),
+          if (pill != null) ...[pill, const SizedBox(width: AppSpacing.space1)],
+          if (interactive)
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 22,
+              color: AppSemanticColors.iconSubtle,
+            ),
+        ],
       ),
     );
   }
